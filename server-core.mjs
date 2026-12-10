@@ -5,7 +5,7 @@ import { updateStatus } from "./update.mjs";
 import { adoptToken, createToken, scanTokens, setToken } from "./tokens.mjs";
 import { systemPage } from "./system-page.mjs";
 import { addAsk, askStatus, cancelAsk } from "./asks.mjs";
-import { applyCopy, undoApply, copyAt, createCopy, deleteCopy, listCopies, moveCopy, startCopy, stopCopy } from "./copies.mjs";
+import { applyCopy, undoApply, trackVersions, restoreVersion, copyAt, createCopy, deleteCopy, listCopies, moveCopy, startCopy, stopCopy } from "./copies.mjs";
 import { queueTokens, sendToPaper } from "./paper.mjs";
 import net from "node:net";
 import { jsxAt, toTailwind } from "./code.mjs";
@@ -796,8 +796,13 @@ export function studioPage(appPath, copy = null) {
   .on-canvas #ui-tweaks-root { display: none; }
   .on-canvas .tb-break { display: none; } /* one row is enough */
   .on-canvas .tb-group.tb-end { order: 10; }
-  /* Embedded in a copy's card on the canvas (Edit): the screen, Interact/Inspect and the panel; the card has the rest. */
-  .embed .toolbar .tb-group:not(:has(.vs-modes)), .embed .tb-break, .embed .pages, .embed .minimap, .embed .cv-bar { display: none !important; }
+  /* Over the project's canvas (Edit on a copy): transparent, so the canvas shows around the screen; Play/Design, Done and the panel. */
+  .embed .toolbar .tb-group:not(:has(.vs-modes)), .embed .tb-break, .embed .pages, .embed .minimap, .embed .cv-bar, .embed .dots { display: none !important; }
+  .embed { color-scheme: dark; }
+  .embed, .embed body, .embed .studio, .embed .main, .embed .body, .embed .viewport, .embed .toolbar { background: transparent !important; }
+  .embed .toolbar { border-bottom-color: transparent !important; box-shadow: none !important; }
+  .embed .vs-modes { background: rgba(33,33,33,.95); box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 8px 24px rgba(0,0,0,.35); }
+  .embed .embed-done { height: 28px; margin-left: 8px; padding: 0 14px; border: 0; border-radius: 8px; background: #4ade80; color: #0b2414; font: 600 12px system-ui, -apple-system, sans-serif; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
   /* Canvas copies: live, on their own branch. Green: running code, unlike the violet explorations. */
   .cv-copy .cv-tag { background: #4ade80; color: #0b2414; }
   .cv-copy .cv-head .cv-meta { padding: 0 calc(6px * var(--iz)); border-radius: calc(4px * var(--iz)); background: rgba(74,222,128,.14); color: #86efac; }
@@ -817,6 +822,65 @@ export function studioPage(appPath, copy = null) {
   .cv-layer { user-select: none; -webkit-user-select: none; }
   .cv-copy.editing { z-index: 20; }
   .cv-copy.editing .cv-body { background: var(--bg); }
+  /* The frame bar: under the selected (or hovered) frame, its main actions. */
+  .cv-copy .cv-actions, .cv-screen .cv-actions { margin-top: calc(10px * var(--iz)); padding: calc(4px * var(--iz)); gap: calc(2px * var(--iz)); border-radius: calc(10px * var(--iz)); background: rgba(30,30,30,.96); box-shadow: 0 0 0 calc(1px * var(--iz)) rgba(255,255,255,.1), 0 calc(8px * var(--iz)) calc(24px * var(--iz)) rgba(0,0,0,.4); opacity: 0; pointer-events: none; transition: opacity .15s; }
+  .cv-copy:hover .cv-actions, .cv-copy.selected .cv-actions, .cv-copy.live .cv-actions, .cv-screen:hover .cv-actions, .cv-screen.selected .cv-actions { opacity: 1; pointer-events: auto; }
+  .cv-copy .cv-actions button, .cv-screen .cv-actions button { background: transparent; height: calc(28px * var(--iz)); }
+  .cv-copy .cv-actions button:hover, .cv-screen .cv-actions button:hover { background: rgba(255,255,255,.1); }
+  .cv-copy .cv-actions button.on { background: #4ade80; color: #0b2414; font-weight: 600; }
+  .cv-copy .cv-actions .cv-flag { margin-left: calc(4px * var(--iz)); }
+  .cv-copy.editing .cv-body, .cv-copy.editing .cv-actions { visibility: hidden; }
+  /* The panel on the canvas's right edge: the selected frame. */
+  .cv-side { position: absolute; top: 0; right: 0; bottom: 0; width: 336px; z-index: 4; display: flex; flex-direction: column; background: #212121; border-left: 1px solid var(--line); font: 12.5px/1.4 system-ui, -apple-system, sans-serif; color: rgba(255,255,255,.85); }
+  .cv-side[hidden] { display: none; }
+  .side-open .minimap { right: 348px; }
+  .cv-side .sd-sec { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .cv-side .sd-grow { flex: 1; min-height: 0; overflow: auto; border-bottom: 0; }
+  .cv-side .sd-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .cv-side .cv-tag { font-size: 11px; line-height: 18px; padding: 0 6px; border-radius: 4px; background: #4ade80; color: #0b2414; }
+  .cv-side .sd-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: #fff; }
+  .cv-side .sd-meta { margin-top: 4px; color: rgba(255,255,255,.45); font-size: 11.5px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cv-side .sd-modes { display: flex; gap: 6px; margin-top: 12px; }
+  .cv-side button { border: 0; font: 500 12px system-ui, -apple-system, sans-serif; cursor: pointer; transition: background-color .15s, color .15s; }
+  .cv-side button:active { scale: .96; }
+  .cv-side button:disabled { opacity: .4; cursor: default; scale: 1; }
+  .cv-side .sd-modes button { flex: 1; height: 30px; border-radius: 8px; background: rgba(255,255,255,.08); color: #fff; }
+  .cv-side .sd-modes button:hover { background: rgba(255,255,255,.14); }
+  .cv-side .sd-modes button.on { background: #4ade80; color: #0b2414; font-weight: 600; }
+  .cv-side h5 { margin: 0 0 8px; font: 600 11px system-ui, -apple-system, sans-serif; color: rgba(255,255,255,.5); }
+  .cv-side .sd-ask { position: relative; }
+  .cv-side .sd-ask textarea { display: block; width: 100%; box-sizing: border-box; min-height: 76px; resize: none; padding: 9px 10px 36px; border: 0; border-radius: 8px; background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); color: #fff; font: 12.5px/1.45 system-ui, -apple-system, sans-serif; outline: none; }
+  .cv-side .sd-ask textarea:focus { box-shadow: inset 0 0 0 1px #4ade80; }
+  .cv-side .sd-ask button { position: absolute; right: 6px; bottom: 6px; height: 24px; padding: 0 10px; border-radius: 6px; background: #4ade80; color: #0b2414; font-weight: 600; }
+  .cv-side .sd-busy { margin-top: 8px; color: #c4b5fd; font-size: 12px; }
+  .cv-side .sd-hint { margin-top: 8px; color: rgba(255,255,255,.4); font-size: 11.5px; text-wrap: pretty; }
+  .cv-side .sd-v { display: flex; align-items: flex-start; gap: 10px; padding: 7px 8px; margin: 0 -8px; border-radius: 8px; }
+  .cv-side .sd-v:hover { background: rgba(255,255,255,.04); }
+  .cv-side .sd-v i { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.3); }
+  .cv-side .sd-v.now i { background: #4ade80; box-shadow: 0 0 0 3px rgba(74,222,128,.18); }
+  .cv-side .sd-v.pending i { background: #a78bfa; box-shadow: 0 0 0 3px rgba(167,139,250,.2); }
+  .cv-side .sd-v > div { flex: 1; min-width: 0; }
+  .cv-side .sd-v b { display: block; font-weight: 500; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cv-side .sd-v small { color: rgba(255,255,255,.4); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .cv-side .sd-v button { flex: none; height: 24px; padding: 0 9px; border-radius: 6px; background: rgba(255,255,255,.08); color: #fff; font-size: 11.5px; opacity: 0; }
+  .cv-side .sd-v:hover button, .cv-side .sd-v button:focus-visible { opacity: 1; }
+  .cv-side .sd-foot { display: flex; align-items: center; gap: 6px; padding: 12px 16px; border-top: 1px solid rgba(255,255,255,.08); }
+  .cv-side .sd-count { flex: 1; color: rgba(255,255,255,.5); font-variant-numeric: tabular-nums; }
+  .cv-side .sd-foot button { height: 30px; padding: 0 12px; border-radius: 8px; background: rgba(255,255,255,.08); color: #fff; }
+  .cv-side .sd-foot button.primary { background: #4ade80; color: #0b2414; font-weight: 600; }
+  .cv-side .sd-foot button.danger:hover { background: rgba(248,113,113,.16); color: #fca5a5; }
+  /* Editing a copy: its studio over the canvas, transparent. */
+  .cp-editor { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 6; background: transparent; color-scheme: dark; }
+  .editing-copy .cv-bar, .editing-copy .cv-side, .editing-copy .minimap { display: none !important; }
+  /* Swipe: before and after in one frame. */
+  .cp-swipe { position: relative; overflow: hidden; cursor: ew-resize; touch-action: none; }
+  .cp-swipe iframe { position: absolute; left: 0; top: 0; border: 0; pointer-events: none; }
+  .cp-after { position: absolute; inset: 0; clip-path: inset(0 0 0 var(--pos)); }
+  .cp-handle { position: absolute; top: 0; bottom: 0; left: var(--pos); width: calc(2px * var(--iz)); margin-left: calc(-1px * var(--iz)); background: #fff; box-shadow: 0 0 calc(12px * var(--iz)) rgba(0,0,0,.5); pointer-events: none; }
+  .cp-handle::after { content: "⇆"; position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: calc(30px * var(--iz)); height: calc(30px * var(--iz)); display: grid; place-items: center; border-radius: 50%; background: #fff; color: #171717; font: 600 calc(14px * var(--iz)) system-ui, sans-serif; box-shadow: 0 calc(4px * var(--iz)) calc(12px * var(--iz)) rgba(0,0,0,.4); }
+  .cp-lbl { position: absolute; top: calc(10px * var(--iz)); padding: 0 calc(8px * var(--iz)); border-radius: calc(6px * var(--iz)); background: rgba(0,0,0,.65); color: #fff; font: 600 calc(11px * var(--iz))/calc(22px * var(--iz)) system-ui, sans-serif; pointer-events: none; }
+  .cp-lbl.l { left: calc(10px * var(--iz)); }
+  .cp-lbl.r { right: calc(10px * var(--iz)); background: #4ade80; color: #0b2414; }
   .cv-ghost { position: absolute; display: none; pointer-events: none; border-radius: calc(6px * var(--iz)); box-shadow: inset 0 0 0 calc(2px * var(--iz)) #4ade80; background: rgba(74,222,128,.08); z-index: 5; }
   .cv-ghost.on { display: block; }
   .cv-ghost span { position: absolute; left: 0; top: calc(-22px * var(--iz)); font-size: calc(12px * var(--iz)); font-weight: 600; color: #4ade80; white-space: nowrap; }
@@ -958,6 +1022,7 @@ export function studioPage(appPath, copy = null) {
         <div class="dots"></div>
         <div class="world"></div>
         <div class="cv-bar" hidden><b>Canvas</b><span class="cv-count"></span><button class="cv-concept primary" title="A screen for a feature your app doesn't have yet: describe it, Claude designs it in your app's look">New concept</button><button class="cv-refresh" title="Take a fresh picture of every screen">Refresh pictures</button><span class="cv-legend"><i class="code"></i>Your app<i class="lg-copy"></i>Copy (live, own branch)<i class="ex"></i>Exploration</span><span class="cv-hint">Double-click to work on a screen</span></div>
+        <aside class="cv-side" hidden></aside>
         <div class="shield"></div>
       </div>
     </div>
@@ -1046,6 +1111,16 @@ export function studioPage(appPath, copy = null) {
     const [play, design] = document.querySelectorAll(".vs-modes button");
     play.textContent = "Play";
     design.textContent = "Design";
+    // Back to the canvas: Done, Esc, or a click beside the screen.
+    const exit = () => parent.postMessage({ uit: "embed-exit" }, "*");
+    const done = Object.assign(document.createElement("button"), { className: "embed-done", textContent: "Done", title: "Back to the canvas (Esc)" });
+    done.addEventListener("click", exit);
+    document.querySelector(".vs-modes").after(done);
+    let down = null;
+    const beside = (t) => t === viewport || t === world || t.classList.contains("shield") || t.classList.contains("dots");
+    viewport.addEventListener("pointerdown", (e) => { down = beside(e.target) ? [e.clientX, e.clientY] : null; }, true);
+    viewport.addEventListener("pointerup", (e) => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 4) exit(); down = null; }, true);
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) exit(); });
   }
   const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch {} };
 
@@ -2494,6 +2569,7 @@ export function studioPage(appPath, copy = null) {
   function cvSelect(id) {
     cv.sel = id;
     for (const [cid, c] of cv.cards) c.el.classList.toggle("selected", cid === id);
+    renderSide();
   }
   function cvOpen(it) {
     if (it && cv.copies.includes(it)) return cpOpen(it);
@@ -2552,7 +2628,11 @@ export function studioPage(appPath, copy = null) {
     if (kind === "screen") {
       const b = Object.assign(document.createElement("button"), { textContent: "Duplicate", title: "A real copy of your app, live beside this screen (or Option-drag the screen to place it): change it by hand or by prompt, then apply it to your app" });
       b.addEventListener("click", (e) => { e.stopPropagation(); cpDuplicate(itemById(it.id)); });
-      el.querySelector(".cv-actions").append(b);
+      const open = Object.assign(document.createElement("button"), { textContent: "Open", title: "Work on it at full size (or double-click it)" });
+      open.addEventListener("click", (e) => { e.stopPropagation(); cvOpen(itemById(it.id)); });
+      const askB = Object.assign(document.createElement("button"), { textContent: "Ask ⌘↵", title: "Ask Claude to change it (on a copy, live beside it)" });
+      askB.addEventListener("click", (e) => { e.stopPropagation(); cvSelect(it.id); sideAsk(); });
+      el.querySelector(".cv-actions").append(open, b, askB);
     }
     if (kind === "copy") {
       const actions = el.querySelector(".cv-actions");
@@ -2579,10 +2659,10 @@ export function studioPage(appPath, copy = null) {
         input.addEventListener("pointerdown", (ev) => ev.stopPropagation());
         input.addEventListener("blur", () => finish(true));
       };
-      btn("Prompt", "Ask Claude to change this copy", cpPrompt, "primary");
-      btn("Edit", "Edit it right here: Inspect and the design panel open beside the screen", cpEdit).dataset.role = "edit";
-      btn("Apply", "Put what changed into your app (the live screen updates); it's kept on its branch too", cpApply);
-      btn("Delete", "Delete the copy and its branch", cpDelete);
+      btn("Play", "Use the copy right here (or double-click it)", (c) => (cv.live === c.id ? cpLive(null) : cpOpen(c))).dataset.role = "play";
+      btn("Edit", "Design it: select layers and change them in the panel", cpEdit).dataset.role = "edit";
+      btn("Compare", "Swipe between your live app and this copy", cpCompare).dataset.role = "compare";
+      btn("Ask ⌘↵", "Ask Claude to change this copy", (c) => { cvSelect(c.id); sideAsk(); }).dataset.role = "ask";
     }
     if (kind === "variant") {
       const actions = el.querySelector(".cv-actions");
@@ -2654,7 +2734,7 @@ export function studioPage(appPath, copy = null) {
     cv.layer.hidden = !isCanvas();
     // On the canvas the toolbar keeps what works there, and the panel steps aside (it belongs to an open screen).
     const studioEl = document.querySelector(".studio");
-    if (studioEl.classList.contains("on-canvas") !== isCanvas()) { studioEl.classList.toggle("on-canvas", isCanvas()); measureChrome(); }
+    if (studioEl.classList.contains("on-canvas") !== isCanvas()) { studioEl.classList.toggle("on-canvas", isCanvas()); measureChrome(); renderSide(); }
     $(".canvas-toggle").hidden = isCanvas();
     $(".dup").hidden = isCanvas() || !!COPY; // on the canvas each screen has its own Duplicate
     drawCvBar();
@@ -2778,7 +2858,16 @@ export function studioPage(appPath, copy = null) {
       }
     } catch {}
     cv.copiesAt = Date.now();
+    // Asks made on a screen go to its new copy once the copy's files are there.
+    for (const [id, text] of cv.pendingAsks || []) {
+      const c = cv.copies.find((x) => x.id === id);
+      if (!c) { cv.pendingAsks.delete(id); continue; }
+      if (c.status === "copying") continue;
+      cv.pendingAsks.delete(id);
+      sideSend(c, "copy", text);
+    }
     if (isCanvas()) drawCanvas();
+    renderSide();
     // The Screens list names the copies too: redrawn when one comes, goes, is renamed or changes state.
     const sig = cv.copies.map((c) => [c.id, c.name, c.status, c.changed].join(":")).join("|");
     if (sig !== cv.copiesSig) { cv.copiesSig = sig; if (view.pages) loadPages(); }
@@ -2841,14 +2930,14 @@ export function studioPage(appPath, copy = null) {
       note("Copying the app for “" + c.name + "” on the branch " + c.branch + ". It appears live on the canvas when its dev server is up.");
       if (!isCanvas()) setMode("canvas");
       await cpLoad();
-    } catch (e) { note("Couldn’t make a copy: " + e.message); }
+      return c;
+    } catch (e) { note("Couldn’t make a copy: " + e.message); return null; }
   }
   async function cpStart(c, quiet) {
     try { await cpCall("POST", "/__ui-tweaks/copies/" + c.id + "/start"); if (!quiet) note("Starting “" + c.name + "”…"); } catch (e) { if (!quiet) note("Couldn’t start it: " + e.message); }
     cpLoad();
   }
   function cpLive(id) {
-    if (cv.editing && cv.editing !== id) { cv.editing = null; setTimeout(drawCanvas); } // leaving a copy closes its editing
     cv.live = id;
     for (const [cid, card] of cv.cards) card.el.classList.toggle("live", card.kind === "copy" && cid === id);
   }
@@ -2925,27 +3014,192 @@ export function studioPage(appPath, copy = null) {
       } catch (e) { note("Couldn’t delete it: " + e.message); }
     });
   }
-  // Edit opens the editing tools right on the canvas: the card widens to hold the copy's own studio (its dev
-  // server runs the kit), with Inspect and the docked panel beside the screen. Done, or a click elsewhere, closes it.
-  const CP_PANEL = 336;
-  const cpEditSize = (c) => { const [w, h] = c.req.size; return [w + CP_PANEL + 96, h + 132]; };
+  // Edit: the copy's own studio (its dev server runs the kit) opens over the canvas, transparent, with the
+  // copy's screen where its card is and the design panel on the right edge, where the canvas's panel sits.
+  // Done, Esc or a click beside the screen closes it.
+  const SIDE_W = 336;
   function cpEdit(c) {
     if (cv.editing === c.id) return cpEditDone();
     if (c.status !== "ready") return cpOpen(c);
+    cv.compare = null;
+    cpLive(null);
     cv.editing = c.id;
-    cpLive(c.id);
-    drawCanvas();
+    // Put the card where the editor will show the screen: centred left of the panel, fitted, at most 100%.
     const r = itemRect(c);
-    const [W, H] = cpEditSize(c);
-    const z = Math.min(1, (viewport.clientWidth - 80) / W, (viewport.clientHeight - 110) / H);
-    cam = { z, x: (viewport.clientWidth - W * z) / 2 - r.x * z, y: 84 - r.y * z };
+    const [w, h] = c.req.size;
+    const availW = viewport.clientWidth - SIDE_W, availH = viewport.clientHeight - 48;
+    const z = Math.min(1, (availW - 96) / w, (availH - 64) / h);
+    cam = { z, x: availW / 2 - (r.x + w / 2) * z, y: 48 + availH / 2 - (r.y + h / 2) * z };
     applyCam();
+    const f = Object.assign(document.createElement("iframe"), { className: "cp-editor", title: "Editing " + c.name, src: c.url + "/__ui-tweaks/studio?embed=1&path=" + encodeURIComponent(c.path || "/") });
+    f.allow = "clipboard-read; clipboard-write";
+    viewport.append(f);
+    cv.editor = { frame: f, origin: new URL(c.url).origin };
+    viewport.classList.add("editing-copy");
+    drawCanvas();
   }
   function cpEditDone() {
     if (!cv.editing) return;
+    if (cv.editor) cv.editor.frame.remove();
+    cv.editor = null;
+    const id = cv.editing;
     cv.editing = null;
+    viewport.classList.remove("editing-copy");
+    cvSelect(id);
     drawCanvas();
   }
+  addEventListener("message", (e) => { if (cv.editor && e.origin === cv.editor.origin && e.data && e.data.uit === "embed-exit") cpEditDone(); });
+
+  // Swipe: your live app and the copy in one frame, a handle between them.
+  function cpCompare(c) {
+    if (c.status !== "ready") return cpOpen(c);
+    cv.compare = cv.compare === c.id ? null : c.id;
+    if (cv.compare) cpLive(null);
+    drawCanvas();
+  }
+  function swipe(card, c, w, h) {
+    const wrap = Object.assign(document.createElement("div"), { className: "cp-swipe", title: "Drag to compare: your live app on the left, the copy on the right" });
+    Object.assign(wrap.style, { width: w + "px", height: h + "px" });
+    wrap.style.setProperty("--pos", "50%");
+    const before = Object.assign(document.createElement("iframe"), { name: "uit-explore", src: c.path || "/", tabIndex: -1, title: "Your app (live)" });
+    const afterBox = Object.assign(document.createElement("div"), { className: "cp-after" });
+    const after = Object.assign(document.createElement("iframe"), { src: c.url + (c.path || "/"), tabIndex: -1, title: c.name });
+    for (const f of [before, after]) Object.assign(f.style, { width: w + "px", height: h + "px" });
+    afterBox.append(after);
+    wrap.append(before, afterBox, Object.assign(document.createElement("div"), { className: "cp-handle" }), Object.assign(document.createElement("span"), { className: "cp-lbl l", textContent: "Your app" }), Object.assign(document.createElement("span"), { className: "cp-lbl r", textContent: "Copy" }));
+    const at = (e) => { const r = wrap.getBoundingClientRect(); wrap.style.setProperty("--pos", Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100)) + "%"); };
+    wrap.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      cvSelect(c.id);
+      try { wrap.setPointerCapture(e.pointerId); } catch {}
+      at(e);
+      const move = (ev) => at(ev);
+      const up = () => { wrap.removeEventListener("pointermove", move); wrap.removeEventListener("pointerup", up); };
+      wrap.addEventListener("pointermove", move);
+      wrap.addEventListener("pointerup", up);
+    });
+    card.body.append(wrap);
+  }
+
+  // ---------- the canvas's panel: what's selected, on the right edge ----------
+  const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? "just now" : s < 3600 ? Math.round(s / 60) + " min ago" : s < 86400 ? Math.round(s / 3600) + " h ago" : new Date(t).toLocaleDateString(); };
+  var side = { key: null }; // var: renderSide can run before this line does
+  function sideAsk() {
+    renderSide();
+    const ta = $(".cv-side textarea");
+    if (ta) ta.focus();
+  }
+  async function sideSend(it, kind, text) {
+    if (!text) return;
+    if (kind === "copy") {
+      try {
+        await cpCall("POST", "/__ui-tweaks/ask", { kind: "edit", instruction: text, dir: it.dir, page: { url: it.path } });
+        note("Claude is changing “" + it.name + "”. It updates live, and each change is kept as a version.");
+        cpLoad();
+        return true;
+      } catch (e) { note("Couldn’t ask Claude: " + e.message); return false; }
+    }
+    // A screen: Claude works on a copy of it, never on your app directly.
+    const c = await cpDuplicate(it);
+    if (!c) return false;
+    cv.pendingAsks = cv.pendingAsks || new Map();
+    cv.pendingAsks.set(c.id, text);
+    cvSelect(c.id);
+    note("Making a copy of “" + (it.name || it.url) + "”; Claude changes it as soon as it's ready.");
+    return true;
+  }
+  function renderSide() {
+    const box = $(".cv-side");
+    const it = cv.sel ? itemById(cv.sel) : null;
+    const kind = !it ? null : cv.copies.includes(it) ? "copy" : canvas.artboards.includes(it) ? "screen" : null;
+    const show = isCanvas() && !cv.editing && !!kind;
+    box.hidden = !show;
+    viewport.classList.toggle("side-open", show);
+    if (!show) { side.key = null; return; }
+    const key = kind + ":" + it.id;
+    if (side.key !== key) {
+      side.key = key;
+      side.vsig = null;
+      box.innerHTML = kind === "copy"
+        ? '<div class="sd-sec"><div class="sd-head"><span class="cv-tag">Copy</span><b class="sd-name" title="Double-click to rename"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="play" title="Use the copy right here (or double-click it)">Play</button><button data-a="edit" title="Design it: select layers and change them in the panel">Edit</button><button data-a="compare" title="Swipe between your live app and this copy">Compare</button></div></div>' +
+          '<div class="sd-sec"><h5>Ask Claude</h5><div class="sd-ask"><textarea placeholder="Ask Claude to change this copy…"></textarea><button title="Send (⌘↵)">Ask ⌘↵</button></div><div class="sd-busy" hidden>Claude is working on it…</div></div>' +
+          '<div class="sd-sec sd-grow"><h5>Versions</h5><div class="sd-versions"></div></div>' +
+          '<div class="sd-foot"><span class="sd-count"></span><button class="danger" data-a="delete" title="Delete the copy and its branch">Delete</button><button class="primary" data-a="apply" title="Put what changed into your app (the live screen updates); it’s kept on its branch too">Apply to app</button></div>'
+        : '<div class="sd-sec"><div class="sd-head"><b class="sd-name"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="open" title="Work on it at full size (or double-click it)">Open</button><button data-a="dup" title="A real copy of your app to change (or Option-drag the screen)">Duplicate</button></div></div>' +
+          '<div class="sd-sec"><h5>Ask Claude</h5><div class="sd-ask"><textarea placeholder="Ask Claude to change this screen…"></textarea><button title="Send (⌘↵)">Ask ⌘↵</button></div><div class="sd-hint">Claude works on a copy of the screen, live beside it: your app only changes when you apply the copy.</div></div>';
+      const ta = box.querySelector("textarea");
+      const go = box.querySelector(".sd-ask button");
+      const send = async () => {
+        const cur = itemById(it.id);
+        if (!cur || !ta.value.trim()) return ta.focus();
+        go.disabled = true;
+        if (await sideSend(cur, kind, ta.value.trim())) ta.value = "";
+        go.disabled = false;
+      };
+      ta.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } if (e.key === "Escape") ta.blur(); });
+      go.addEventListener("click", send);
+      for (const b of box.querySelectorAll("[data-a]")) b.addEventListener("click", () => {
+        const cur = itemById(it.id);
+        if (!cur) return;
+        const a = b.dataset.a;
+        if (a === "play") cv.live === cur.id ? cpLive(null) : cpOpen(cur);
+        if (a === "edit") cpEdit(cur);
+        if (a === "compare") cpCompare(cur);
+        if (a === "apply") cpApply(cur, b);
+        if (a === "delete") cpDelete(cur, b);
+        if (a === "open") cvOpen(cur);
+        if (a === "dup") cpDuplicate(cur);
+        renderSide();
+      });
+      if (kind === "copy") box.querySelector(".sd-name").addEventListener("dblclick", () => { const card = cv.cards.get(it.id); if (card && card.rename) card.rename(); });
+    }
+    // What changes as it goes.
+    box.querySelector(".sd-name").textContent = it.name || it.url;
+    if (kind === "screen") {
+      const [w, h] = size(it);
+      const live = cv.copies.some((c) => c.from === it.id) || (cv.wasLive && cv.wasLive.has(it.id));
+      box.querySelector(".sd-meta").textContent = w + "×" + h + " · " + (live ? "live" : "picture") + " · " + (it.url || "/");
+      return;
+    }
+    const [w, h] = it.req.size;
+    box.querySelector(".sd-meta").textContent = it.branch + " · " + w + "×" + h + (it.status === "ready" ? "" : " · " + (CP_STATUS[it.status] || it.status));
+    for (const b of box.querySelectorAll(".sd-modes button")) b.classList.toggle("on", (b.dataset.a === "play" && cv.live === it.id) || (b.dataset.a === "compare" && cv.compare === it.id));
+    box.querySelector(".sd-busy").hidden = !it.busy;
+    box.querySelector(".sd-count").textContent = "✎ " + (it.changed || 0) + " file" + (it.changed === 1 ? "" : "s");
+    box.querySelector("[data-a=apply]").disabled = !it.changed;
+    const vs = (it.versions || []).slice().reverse();
+    const vsig = JSON.stringify([vs.map((v) => v.n), it.busy, Math.floor(Date.now() / 60000)]);
+    if (side.vsig === vsig) return;
+    side.vsig = vsig;
+    const list = box.querySelector(".sd-versions");
+    list.innerHTML = "";
+    if (it.busy) list.append(Object.assign(document.createElement("div"), { className: "sd-v pending", innerHTML: "<i></i><div><b>Claude is working…</b><small>saved as a version when it’s done</small></div>" }));
+    if (!vs.length) list.append(Object.assign(document.createElement("div"), { className: "sd-hint", textContent: "Every change is kept here as a version, ready to restore." }));
+    vs.forEach((v, i) => {
+      const row = Object.assign(document.createElement("div"), { className: "sd-v" + (i === 0 ? " now" : "") });
+      row.innerHTML = "<i></i><div><b></b><small></small></div>";
+      row.querySelector("b").textContent = v.label;
+      row.querySelector("b").title = v.label;
+      row.querySelector("small").textContent = (i === 0 ? "Now · " : "") + ago(v.at);
+      if (i > 0) {
+        const r = Object.assign(document.createElement("button"), { textContent: "Restore", title: "Bring the copy back to this version (what's there now is kept as a version too)" });
+        r.addEventListener("click", async () => {
+          r.disabled = true;
+          try { await cpCall("POST", "/__ui-tweaks/copies/" + it.id + "/restore", { n: v.n }); note("Restored “" + v.label + "”."); } catch (e) { note("Couldn’t restore it: " + e.message); }
+          cpLoad();
+        });
+        row.append(r);
+      }
+      list.append(row);
+    });
+  }
+  // ⌘↵ with something selected on the canvas: ask Claude about it.
+  addEventListener("keydown", (e) => {
+    if (!isCanvas() || cv.editing || !cv.sel || e.key !== "Enter" || !(e.metaKey || e.ctrlKey) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    e.preventDefault();
+    sideAsk();
+  });
   function fillCopy(card, c) {
     const nameEl = card.el.querySelector(".cv-name");
     if (!nameEl.querySelector("input")) nameEl.textContent = c.name; // not while it's being renamed
@@ -2954,17 +3208,16 @@ export function studioPage(appPath, copy = null) {
     const flag = card.el.querySelector(".cv-flag");
     flag.textContent = c.busy ? "Claude is working…" : c.changed ? c.changed + " file" + (c.changed === 1 ? "" : "s") + " changed" : "No changes yet";
     flag.classList.toggle("busy", !!c.busy);
-    const editing = cv.editing === c.id && c.status === "ready";
-    card.el.classList.toggle("editing", editing);
-    const editBtn = [...card.el.querySelectorAll(".cv-actions button")].find((b) => b.dataset.role === "edit");
-    if (editBtn) { editBtn.textContent = editing ? "Done" : "Edit"; editBtn.classList.toggle("primary", editing); }
-    let [w, h] = c.req.size;
-    if (editing) { [w, h] = cpEditSize(c); Object.assign(card.body.style, { width: w + "px", height: h + "px" }); }
-    const src = c.status === "ready" && c.url ? (editing ? c.url + "/__ui-tweaks/studio?embed=1&path=" + encodeURIComponent(c.path || "/") : c.url + (c.path || "/")) : "";
-    const key = src || c.status + "|" + (c.error || "");
+    card.el.classList.toggle("editing", cv.editing === c.id);
+    for (const b of card.el.querySelectorAll(".cv-actions button")) b.classList.toggle("on", (b.dataset.role === "play" && cv.live === c.id) || (b.dataset.role === "compare" && cv.compare === c.id));
+    const [w, h] = c.req.size;
+    const comparing = cv.compare === c.id && c.status === "ready";
+    const src = c.status === "ready" && c.url ? c.url + (c.path || "/") : "";
+    const key = (comparing ? "swipe:" : "") + (src || c.status + "|" + (c.error || ""));
     if (card.shown === key) return;
     card.shown = key;
     card.body.innerHTML = "";
+    if (comparing) return swipe(card, c, w, h);
     if (src) {
       const f = Object.assign(document.createElement("iframe"), { src, title: c.name });
       Object.assign(f.style, { width: w + "px", height: h + "px" });
@@ -2986,7 +3239,11 @@ export function studioPage(appPath, copy = null) {
   }
   // Leave a live copy by clicking anywhere else, or Esc.
   viewport.addEventListener("pointerdown", (e) => { if (cv.live && !e.target.closest(".cv-copy.live")) cpLive(null); }, true);
-  addEventListener("keydown", (e) => { if (e.key === "Escape" && cv.live) cpLive(null); });
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (cv.live) cpLive(null);
+    if (cv.compare) { cv.compare = null; drawCanvas(); }
+  });
   addEventListener("pointerdown", (e) => { const pop = $(".cp-pop"); if (!pop.hidden && !e.target.closest(".cp-pop, .cv-actions")) pop.hidden = true; });
   if (!COPY) cpLoad();
 
@@ -3110,7 +3367,7 @@ export function studioPage(appPath, copy = null) {
   addEventListener("keydown", (e) => {
     if (!isCanvas() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if ((e.key === "Backspace" || e.key === "Delete") && cv.sel && cvVariants().some((v) => v.id === cv.sel)) { e.preventDefault(); cvRemove(cv.sel); }
-    if (e.key === "Enter" && cv.sel) { const it = itemById(cv.sel); if (it) cvOpen(it); }
+    if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && cv.sel) { const it = itemById(cv.sel); if (it) cvOpen(it); }
   });
   function toCanvas() {
     if (COPY) { location.href = COPY.back; return; }
@@ -3972,11 +4229,12 @@ export function createTweaksHandler({ root, getVersion, commit = false, copyOf =
         try {
           const [, id, action] = url.pathname.slice(`${PREFIX}/copies`.length).split("/");
           const body = req.method === "GET" || req.method === "DELETE" ? {} : JSON.parse((await readBody(req, 20_000)) || "{}");
-          if (!id && req.method === "GET") return send(res, 200, { copies: await listCopies(root) });
+          if (!id && req.method === "GET") { await trackVersions(root, await askStatus(root).catch(() => [])).catch(() => {}); return send(res, 200, { copies: await listCopies(root) }); }
           if (!id && req.method === "POST") return send(res, 200, await createCopy(root, body));
           if (id && req.method === "POST" && action === "start") return send(res, 200, await startCopy(root, id));
           if (id && req.method === "POST" && action === "stop") return send(res, 200, { ok: stopCopy(root, id) });
           if (id && req.method === "POST" && action === "apply") return send(res, 200, await applyCopy(root, id, body));
+          if (id && req.method === "POST" && action === "restore") return send(res, 200, await restoreVersion(root, id, body.n));
           if (id && req.method === "POST" && action === "undo") return send(res, 200, await undoApply(root, id));
           if (id && req.method === "PATCH") return send(res, 200, await moveCopy(root, id, body));
           if (id && req.method === "DELETE") return send(res, 200, await deleteCopy(root, id));

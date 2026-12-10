@@ -49,7 +49,7 @@ export async function listCopies(root) {
   const all = runsOf(root);
   return Promise.all(copies.map(async (c) => {
     const changed = existsSync(c.dir) ? (await changedPaths(c, await status(c.dir))).length : 0;
-    return { ...publicCopy(c, all.get(c.id)), changed, missing: !existsSync(c.dir) };
+    return { ...publicCopy(c, all.get(c.id)), changed, missing: !existsSync(c.dir), versions: (c.versions || []).map(({ n, at, label }) => ({ n, at, label })) };
   }));
 }
 
@@ -215,6 +215,7 @@ export async function moveCopy(root, id, { x, y, name } = {}) {
 
 async function putAway(root, copy) {
   stopCopy(root, copy.id);
+  await dropVersions(root, copy);
   if (existsSync(copy.dir)) {
     const removed = await git(root, ["worktree", "remove", "--force", copy.dir]);
     if (!removed.ok) await fs.rm(copy.dir, { recursive: true, force: true });
@@ -300,6 +301,112 @@ export async function undoApply(root, id) {
   await fs.rm(patch, { force: true });
   await fs.rm(path.join(store, `${safe}.json`), { force: true });
   return { ok: true, branch: rec.branch };
+}
+
+// ---------- versions ----------
+// Every change to a copy is kept as a version (like a design tool's history): a snapshot commit of its files
+// that doesn't move the branch (refs/tweak-versions/<slug>/<n>), so Apply still sees everything since the
+// copy was made. A version is taken once the files have settled and Claude isn't working in the copy.
+const SKIP = ["vite.ui-tweaks-version.config.mjs", ".ui-tweaks", ".env*", "node_modules"].map((p) => ":(exclude)" + p);
+const settling = new Map(); // copy id -> { sig, since }
+const MAX_VERSIONS = 40;
+
+function gitEnv(cwd, args, env) {
+  return new Promise((resolve) => execFile("git", args, { cwd, env: { ...process.env, ...env }, maxBuffer: 16 << 20 }, (error, stdout, stderr) => resolve({ ok: !error, out: String(stdout).trim(), err: String(stderr || "").trim() })));
+}
+
+// What the copy's files look like now, cheaply: its status plus the size and time of each changed file.
+async function signature(copy) {
+  const porcelain = await status(copy.dir);
+  let sig = porcelain;
+  for (const p of await changedPaths(copy, porcelain)) {
+    const st = await fs.stat(path.join(copy.dir, p)).catch(() => null);
+    sig += "|" + p + ":" + (st ? st.size + ":" + Math.round(st.mtimeMs) : "-");
+  }
+  return sig;
+}
+
+// A commit of the copy's files as they are, without touching its branch or index.
+async function snapshot(copy, label, n) {
+  const index = path.join(os.tmpdir(), `ui-tweaks-index-${copy.id}-${Date.now()}`);
+  const env = { GIT_INDEX_FILE: index };
+  try {
+    await gitEnv(copy.dir, ["read-tree", "HEAD"], env);
+    await gitEnv(copy.dir, ["add", "-A", "--", ".", ...SKIP], env);
+    const tree = await gitEnv(copy.dir, ["write-tree"], env);
+    if (!tree.ok) return null;
+    const made = await gitEnv(copy.dir, ["commit-tree", tree.out, "-p", "HEAD", "-m", label], { GIT_AUTHOR_NAME: "UI Tweak Kit", GIT_AUTHOR_EMAIL: "ui-tweak-kit@localhost", GIT_COMMITTER_NAME: "UI Tweak Kit", GIT_COMMITTER_EMAIL: "ui-tweak-kit@localhost" });
+    if (!made.ok) return null;
+    await git(copy.dir, ["update-ref", `refs/tweak-versions/${copy.slug}/${n}`, made.out]);
+    return made.out;
+  } finally {
+    await fs.rm(index, { force: true });
+  }
+}
+
+async function addVersion(root, copy, label, sig) {
+  const n = ((copy.versions || []).at(-1) || { n: 0 }).n + 1;
+  const sha = await snapshot(copy, label, n);
+  if (!sha) return null;
+  const v = { n, sha, at: Date.now(), label: String(label).slice(0, 140), sig };
+  await change(root, (copies) => {
+    const c = copies.find((x) => x.id === copy.id);
+    if (!c) return;
+    c.versions = [...(c.versions || []), v].slice(-MAX_VERSIONS);
+  });
+  copy.versions = [...(copy.versions || []), v];
+  return v;
+}
+
+/** Takes a version of each copy whose files changed and have settled (called as the studio polls). */
+let tracking = null;
+export function trackVersions(root, asks = []) {
+  // One pass at a time (several studios may be polling).
+  if (!tracking) tracking = track(root, asks).finally(() => { tracking = null; });
+  return tracking;
+}
+async function track(root, asks) {
+  for (const copy of await readCopies(root)) {
+    if (!copy.base || !existsSync(copy.dir)) continue;
+    const mine = asks.filter((a) => a.dir === copy.dir);
+    if (mine.some((a) => a.status === "waiting" || a.status === "running")) continue; // Claude is mid-change
+    const sig = await signature(copy);
+    const last = (copy.versions || []).at(-1);
+    if (last && last.sig === sig) { settling.delete(copy.id); continue; }
+    if (last) {
+      const s = settling.get(copy.id);
+      if (!s || s.sig !== sig) { settling.set(copy.id, { sig, since: Date.now() }); continue; }
+      if (Date.now() - s.since < 2500) continue;
+    }
+    settling.delete(copy.id);
+    const done = mine.filter((a) => a.status === "done" && a.at > (last ? last.at : 0)).pop();
+    await addVersion(root, copy, !last ? "Copy made" : done ? `Claude: ${done.instruction}` : "Edited by hand", sig);
+  }
+}
+
+/** Restore: the copy's files back to one of its versions (itself kept as a new version, so it can be undone). */
+export async function restoreVersion(root, id, n) {
+  const copy = (await readCopies(root)).find((c) => c.id === id);
+  if (!copy) throw oops("That copy is gone", 404);
+  const target = (copy.versions || []).find((v) => v.n === Number(n));
+  if (!target) throw oops("That version is gone", 404);
+  // Whatever is there now is kept first, so nothing is lost.
+  let sig = await signature(copy);
+  if (((copy.versions || []).at(-1) || {}).sig !== sig) await addVersion(root, copy, "Edited by hand", sig);
+  const now = (copy.versions || []).at(-1);
+  const patch = path.join(os.tmpdir(), `ui-tweaks-restore-${copy.id}.patch`);
+  await fs.writeFile(patch, await gitRaw(copy.dir, ["diff", "--binary", now.sha, target.sha]));
+  const applied = await git(copy.dir, ["apply", "--binary", "--whitespace=nowarn", patch]);
+  await fs.rm(patch, { force: true });
+  if (!applied.ok) throw oops(`Couldn't restore it: ${applied.err}`, 500);
+  sig = await signature(copy);
+  await addVersion(root, copy, `Restored: ${target.label}`, sig);
+  return { ok: true };
+}
+
+async function dropVersions(root, copy) {
+  const refs = (await git(root, ["for-each-ref", "--format=%(refname)", `refs/tweak-versions/${copy.slug}/`])).out.split("\n").filter(Boolean);
+  for (const ref of refs) await git(root, ["update-ref", "-d", ref]);
 }
 
 /** Delete: the copy, its folder and its branch, with whatever was explored in it. */

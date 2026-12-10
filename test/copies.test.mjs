@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { applyCopy, undoApply, changedPaths, createCopy, deleteCopy, isMachinery, listCopies, moveCopy, readCopies, slugify } from "../copies.mjs";
+import { applyCopy, undoApply, trackVersions, restoreVersion, changedPaths, createCopy, deleteCopy, isMachinery, listCopies, moveCopy, readCopies, slugify } from "../copies.mjs";
 import { addAsk } from "../asks.mjs";
 import { versionViteConfig } from "../versions.mjs";
 
@@ -130,6 +130,34 @@ test("Apply is refused, changing nothing, when your app changed in the same plac
     await assert.rejects(applyCopy(root, copy.id), /changed in the same places/);
     assert.equal(await fs.readFile(path.join(root, "index.html"), "utf8"), "<h1>From you</h1>\n");
     assert.equal((await readCopies(root)).length, 1); // the copy is still there
+  } finally {
+    await cleanup(root);
+  }
+});
+
+test("Versions: a copy's changes are kept as it goes, and any can be restored (the restore is a version too)", async () => {
+  const root = await repo();
+  try {
+    const copy = await made(root, await createCopy(root, { name: "Versions" }));
+    await trackVersions(root);
+    let [c] = await readCopies(root);
+    assert.deepEqual(c.versions.map((v) => v.label), ["Copy made"]);
+    await fs.writeFile(path.join(copy.dir, "index.html"), "<h1>Two</h1>\n");
+    await trackVersions(root); // seen changing
+    await trackVersions(root, [{ dir: copy.dir, status: "running" }]); // Claude at work: no version yet
+    await sleep(2600);
+    await trackVersions(root, [{ dir: copy.dir, status: "done", instruction: "Say two", at: Date.now() }]);
+    [c] = await readCopies(root);
+    assert.deepEqual(c.versions.map((v) => v.label), ["Copy made", "Claude: Say two"]);
+    const branchHead = git(root, "rev-parse", "tweak/versions").trim();
+    await restoreVersion(root, copy.id, 1);
+    assert.equal(await fs.readFile(path.join(copy.dir, "index.html"), "utf8"), "<h1>Hi</h1>\n");
+    [c] = await readCopies(root);
+    assert.equal(c.versions.at(-1).label, "Restored: Copy made");
+    assert.equal(git(root, "rev-parse", "tweak/versions").trim(), branchHead); // the branch didn't move
+    assert.ok(git(root, "for-each-ref", "refs/tweak-versions/versions/").trim());
+    await deleteCopy(root, copy.id);
+    assert.equal(git(root, "for-each-ref", "refs/tweak-versions/versions/").trim(), "");
   } finally {
     await cleanup(root);
   }

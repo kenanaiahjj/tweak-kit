@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { applyCopy, changedPaths, createCopy, deleteCopy, isMachinery, listCopies, moveCopy, readCopies, slugify } from "../copies.mjs";
+import { applyCopy, undoApply, changedPaths, createCopy, deleteCopy, isMachinery, listCopies, moveCopy, readCopies, slugify } from "../copies.mjs";
 import { addAsk } from "../asks.mjs";
 import { versionViteConfig } from "../versions.mjs";
 
@@ -63,7 +63,7 @@ test("untracked files the copy didn't touch aren't changes; renames count their 
   await fs.rm(dir, { recursive: true, force: true });
 });
 
-test("Duplicate: a worktree on tweak/<name> with your uncommitted work; Apply commits only what the copy changed", async () => {
+test("Duplicate: a worktree on tweak/<name> with your uncommitted work; Apply puts what the copy changed into your app, Undo takes it out", async () => {
   const root = await repo();
   try {
     const started = await createCopy(root, { name: "Home copy", url: "/home", device: "i16", from: "a1", x: 400, y: 0 });
@@ -93,17 +93,43 @@ test("Duplicate: a worktree on tweak/<name> with your uncommitted work; Apply co
 
     await assert.rejects(applyCopy(root, copy.id), /Nothing has changed/);
     await fs.writeFile(path.join(copy.dir, "index.html"), "<h1>Hello</h1>\n");
+    await fs.writeFile(path.join(copy.dir, "notes.md"), "draft, redesigned\n"); // untracked in the project
     await fs.writeFile(path.join(copy.dir, "vite.ui-tweaks-version.config.mjs"), "// machinery");
-    assert.equal((await listCopies(root))[0].changed, 1);
+    assert.equal((await listCopies(root))[0].changed, 2);
     const out = await applyCopy(root, copy.id, { message: "Bigger hello" });
-    assert.deepEqual(out.files, ["index.html"]);
+    assert.deepEqual(out.files.sort(), ["index.html", "notes.md"]);
+    // Your app has the design (uncommitted), and keeps your own uncommitted work.
+    assert.equal(await fs.readFile(path.join(root, "index.html"), "utf8"), "<h1>Hello</h1>\n");
+    assert.equal(await fs.readFile(path.join(root, "notes.md"), "utf8"), "draft, redesigned\n");
+    assert.equal(await fs.readFile(path.join(root, "app.css"), "utf8"), "body { color: blue; }\n");
     assert.equal(out.branch, "tweak/home-copy");
     // The branch: your work, then the design. The copy is put away; the branch stays.
     assert.equal(git(root, "log", "-2", "--format=%s", "tweak/home-copy").trim(), "Bigger hello\nCanvas copy: start from your uncommitted changes");
-    assert.deepEqual(git(root, "show", "--name-only", "--format=", "tweak/home-copy").trim().split("\n"), ["index.html"]);
+    assert.deepEqual(git(root, "show", "--name-only", "--format=", "tweak/home-copy").trim().split("\n").sort(), ["index.html", "notes.md"]);
     assert.ok(!existsSync(copy.dir));
     assert.deepEqual(await readCopies(root), []);
     assert.equal(git(root, "rev-parse", "--abbrev-ref", "HEAD").trim(), "main");
+    // Undo: your app as it was before Apply; the branch stays.
+    await undoApply(root, out.undo);
+    assert.equal(await fs.readFile(path.join(root, "index.html"), "utf8"), "<h1>Hi</h1>\n");
+    assert.equal(await fs.readFile(path.join(root, "notes.md"), "utf8"), "draft\n");
+    assert.equal(await fs.readFile(path.join(root, "app.css"), "utf8"), "body { color: blue; }\n");
+    await assert.rejects(undoApply(root, out.undo), /nothing to undo/);
+    assert.match(git(root, "branch", "--list", "tweak/home-copy"), /tweak\/home-copy/);
+  } finally {
+    await cleanup(root);
+  }
+});
+
+test("Apply is refused, changing nothing, when your app changed in the same place since the copy", async () => {
+  const root = await repo();
+  try {
+    const copy = await made(root, await createCopy(root, { name: "Clash" }));
+    await fs.writeFile(path.join(copy.dir, "index.html"), "<h1>From the copy</h1>\n");
+    await fs.writeFile(path.join(root, "index.html"), "<h1>From you</h1>\n");
+    await assert.rejects(applyCopy(root, copy.id), /changed in the same places/);
+    assert.equal(await fs.readFile(path.join(root, "index.html"), "utf8"), "<h1>From you</h1>\n");
+    assert.equal((await readCopies(root)).length, 1); // the copy is still there
   } finally {
     await cleanup(root);
   }

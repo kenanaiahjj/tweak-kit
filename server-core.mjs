@@ -5,7 +5,7 @@ import { updateStatus } from "./update.mjs";
 import { adoptToken, createToken, scanTokens, setToken } from "./tokens.mjs";
 import { systemPage } from "./system-page.mjs";
 import { addAsk, askStatus, cancelAsk } from "./asks.mjs";
-import { applyCopy, copyAt, createCopy, deleteCopy, listCopies, moveCopy, startCopy, stopCopy } from "./copies.mjs";
+import { applyCopy, undoApply, copyAt, createCopy, deleteCopy, listCopies, moveCopy, startCopy, stopCopy } from "./copies.mjs";
 import { queueTokens, sendToPaper } from "./paper.mjs";
 import net from "node:net";
 import { jsxAt, toTailwind } from "./code.mjs";
@@ -652,6 +652,9 @@ export function studioPage(appPath, copy = null) {
   .viewport.versus .ab .ab-frame { box-shadow: 0 0 0 calc(2px * var(--iz)) rgba(13,153,255,.55), 0 16px 48px rgba(0,0,0,.5); }
   .viewport.versus .vs-ab .ab-frame { box-shadow: 0 0 0 calc(2px * var(--iz)) rgba(255,196,107,.55), 0 16px 48px rgba(0,0,0,.5); }
   .note { background: #2a2a2a; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.4); font-size: 13px; padding: 9px 14px; }
+  .note.has-action { pointer-events: auto; display: flex; align-items: center; gap: 12px; padding-right: 8px; }
+  .note.has-action button { flex: none; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: #4ade80; color: #08210f; font: inherit; font-weight: 600; cursor: pointer; }
+  .note.has-action button:active { scale: .96; }
 
   /* Routes sidebar */
   .pages { width: 240px; padding: 12px; background: var(--bar); border-right: 1px solid var(--line); scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.12) transparent; }
@@ -809,6 +812,14 @@ export function studioPage(appPath, copy = null) {
   .cp-state button { height: calc(30px * var(--iz)); padding: 0 calc(14px * var(--iz)); border: 0; border-radius: calc(8px * var(--iz)); background: #4ade80; color: #0b2414; font: 600 calc(12.5px * var(--iz)) system-ui, -apple-system, sans-serif; cursor: pointer; }
   .pages button.pg-copy i { flex: none; width: 8px; height: 8px; margin-right: 8px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px #4ade80; background: rgba(74,222,128,.2); }
   .pages button.pg-copy .src { display: inline; margin-left: auto; color: var(--dim); font-family: inherit; font-size: 11px; }
+  .cv-layer { user-select: none; -webkit-user-select: none; }
+  .cv-ghost { position: absolute; display: none; pointer-events: none; border-radius: calc(6px * var(--iz)); box-shadow: inset 0 0 0 calc(2px * var(--iz)) #4ade80; background: rgba(74,222,128,.08); z-index: 5; }
+  .cv-ghost.on { display: block; }
+  .cv-ghost span { position: absolute; left: 0; top: calc(-22px * var(--iz)); font-size: calc(12px * var(--iz)); font-weight: 600; color: #4ade80; white-space: nowrap; }
+  .dup-mode .cv-screen, .dup-mode .cv-screen * { cursor: copy !important; }
+  .cv-screen.is-live .cv-body { box-shadow: 0 0 0 calc(2px * var(--iz)) rgba(74,222,128,.55); }
+  .cv-live-tag { display: inline-flex; align-items: center; gap: calc(5px * var(--iz)); margin-right: calc(6px * var(--iz)); color: #4ade80; font-weight: 600; }
+  .cv-live-tag::before { content: ""; width: calc(6px * var(--iz)); height: calc(6px * var(--iz)); border-radius: 50%; background: #4ade80; box-shadow: 0 0 0 calc(3px * var(--iz)) rgba(74,222,128,.2); }
   .cv-rename { width: calc(180px * var(--iz)); height: calc(20px * var(--iz)); padding: 0 calc(6px * var(--iz)); border: 0; border-radius: calc(4px * var(--iz)); background: rgba(255,255,255,.1); color: #fff; font: inherit; outline: none; box-shadow: inset 0 0 0 calc(1px * var(--iz)) #4ade80; }
   .cn-actions button.danger { background: #f87171; color: #2a0b0b; font-weight: 600; }
   .cn-actions button:disabled { opacity: .5; cursor: default; }
@@ -1045,12 +1056,19 @@ export function studioPage(appPath, copy = null) {
     try { const ro = new ResizeObserver(measureChrome); ro.observe(document.querySelector(".toolbar")); ro.observe(document.getElementById("ui-tweaks-root")); } catch {}
   });
 
-  function note(text) {
+  // A passing message; with an action (Undo, say) it has a button and stays a while longer.
+  function note(text, action) {
     const n = $(".note");
     n.textContent = text;
+    n.classList.toggle("has-action", !!action);
+    if (action) {
+      const b = Object.assign(document.createElement("button"), { textContent: action.label });
+      b.addEventListener("click", () => { n.classList.remove("show"); action.run(); });
+      n.append(b);
+    }
     n.classList.add("show");
     clearTimeout(note.t);
-    note.t = setTimeout(() => n.classList.remove("show"), 2600);
+    note.t = setTimeout(() => n.classList.remove("show"), action ? 9000 : 2600);
   }
 
   // ---------- the canvas file ----------
@@ -2479,6 +2497,7 @@ export function studioPage(appPath, copy = null) {
     el.querySelector(".cv-head").addEventListener("pointerdown", (e) => {
       if (kind === "pending" || e.button !== 0) return;
       e.stopPropagation();
+      if (kind === "screen" && (e.altKey || e.metaKey)) return cvDupDrag(e, it.id);
       cvSelect(it.id);
       const target = itemById(it.id);
       if (!target) return;
@@ -2503,7 +2522,12 @@ export function studioPage(appPath, copy = null) {
       head.addEventListener("pointerup", up);
     });
     if (kind !== "pending") {
-      el.addEventListener("pointerdown", (e) => { if (!e.target.closest("button")) cvSelect(it.id); });
+      el.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button")) return;
+        // Option- or ⌘-drag a screen: drop a copy of the app where you let go (Figma's duplicate gesture).
+        if (kind === "screen" && e.button === 0 && (e.altKey || e.metaKey)) { e.stopPropagation(); return cvDupDrag(e, it.id); }
+        cvSelect(it.id);
+      });
       el.addEventListener("dblclick", (e) => {
         if (e.target.closest("button, input")) return;
         if (kind === "copy" && e.target.closest(".cv-head")) return card.rename && card.rename(); // its name: rename
@@ -2511,7 +2535,7 @@ export function studioPage(appPath, copy = null) {
       });
     }
     if (kind === "screen") {
-      const b = Object.assign(document.createElement("button"), { textContent: "Duplicate", title: "A real copy of your app on its own branch, live beside this screen: change it by hand or by prompt, then apply it to a new branch" });
+      const b = Object.assign(document.createElement("button"), { textContent: "Duplicate", title: "A real copy of your app, live beside this screen (or Option-drag the screen to place it): change it by hand or by prompt, then apply it to your app" });
       b.addEventListener("click", (e) => { e.stopPropagation(); cpDuplicate(itemById(it.id)); });
       el.querySelector(".cv-actions").append(b);
     }
@@ -2542,7 +2566,7 @@ export function studioPage(appPath, copy = null) {
       };
       btn("Prompt", "Ask Claude to change this copy", cpPrompt, "primary");
       btn("Edit", "Open it in its own studio to tweak by hand (Back returns here)", cpEdit);
-      btn("Apply", "Commit what changed to its branch and put the copy away", cpApply);
+      btn("Apply", "Put what changed into your app (the live screen updates); it's kept on its branch too", cpApply);
       btn("Delete", "Delete the copy and its branch", cpDelete);
     }
     if (kind === "variant") {
@@ -2563,13 +2587,22 @@ export function studioPage(appPath, copy = null) {
     Object.assign(card.body.style, { width: r.w + "px", height: r.h + "px" });
     if (card.kind === "copy") return fillCopy(card, it);
     if (card.kind === "screen") {
+      // A screen with copies made from it shows your app live (it changes when a copy is applied); the rest are pictures.
+      const live = cv.copies.some((c) => c.from === it.id) || (cv.wasLive && cv.wasLive.has(it.id)); // stays live after its copy is applied, to watch it change
+      card.el.classList.toggle("is-live", live);
       card.el.querySelector(".cv-name").textContent = it.name || it.url;
-      card.el.querySelector(".cv-meta").textContent = r.w + "×" + r.h;
-      card.el.title = it.url + "\\nDouble-click to work on it";
-      if (card.shown !== (it.snap || "")) {
-        card.shown = it.snap || "";
+      card.el.querySelector(".cv-meta").innerHTML = (live ? '<span class="cv-live-tag">Live</span>' : "") + r.w + "×" + r.h;
+      card.el.title = it.url + (live ? "\\nYour app, live: applying a copy of it updates it here" : "") + "\\nDouble-click to work on it · Option-drag to duplicate";
+      const want = live ? "live:" + it.url : it.snap || "";
+      if (card.shown !== want) {
+        card.shown = want;
         card.body.innerHTML = "";
-        if (it.snap) {
+        if (live) {
+          // Named so the kit doesn't load in it: just your app as it is.
+          const f = Object.assign(document.createElement("iframe"), { name: "uit-explore", src: it.url || "/", tabIndex: -1, title: (it.name || "Screen") + " (live)" });
+          Object.assign(f.style, { width: r.w + "px", height: r.h + "px" });
+          card.body.append(f);
+        } else if (it.snap) {
           const f = Object.assign(document.createElement("iframe"), { name: "uit-explore", src: it.snap, tabIndex: -1, title: it.name || "Screen" });
           f.setAttribute("aria-hidden", "true");
           Object.assign(f.style, { width: r.w + "px", height: r.h + "px" });
@@ -2700,7 +2733,7 @@ export function studioPage(appPath, copy = null) {
   // ---------- copies ----------
   // Duplicate a screen: a real copy of the app (its own branch tweak/<name>, checkout and dev server) on the
   // canvas, live. Double-click it to use it in place; Prompt asks Claude to change it, Edit opens it in its own
-  // studio for hand tweaks; Apply commits what changed to its branch, Delete drops it. Your checkout isn't touched.
+  // studio for hand tweaks; Apply puts what changed into your app (the live original updates; Undo takes it out) and keeps it on its branch, Delete drops it.
   const CP_STATUS = { copying: "Copying the app…", preparing: "Getting it ready…", installing: "Installing its dependencies…", starting: "Starting its dev server…", stopped: "Paused", failed: "It didn’t start" };
   function cpSize(c) {
     const parent = canvas.artboards.find((a) => a.id === c.from);
@@ -2743,11 +2776,51 @@ export function studioPage(appPath, copy = null) {
     if (!res.ok) throw new Error(out.error || "Something went wrong");
     return out;
   }
-  async function cpDuplicate(a) {
+  // Option/⌘-drag: an outline of the screen follows the pointer; letting go makes the copy there.
+  function cvDupDrag(e, id) {
+    const a = itemById(id);
+    if (!a) return;
+    e.preventDefault();
+    cvSelect(id);
+    const r = itemRect(a);
+    const ghost = Object.assign(document.createElement("div"), { className: "cv-ghost" });
+    ghost.innerHTML = '<span></span>';
+    ghost.querySelector("span").textContent = "Copy of " + (a.name || a.url);
+    Object.assign(ghost.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+    cv.layer.append(ghost);
+    const start = { x: e.clientX, y: e.clientY };
+    let at = { x: r.x, y: r.y }, moved = false;
+    const target = e.currentTarget;
+    try { target.setPointerCapture(e.pointerId); } catch {}
+    const move = (ev) => {
+      if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 6) return;
+      moved = true;
+      ghost.classList.add("on");
+      at = { x: Math.round((r.x + (ev.clientX - start.x) / cam.z) / 8) * 8, y: Math.round((r.y + (ev.clientY - start.y) / cam.z) / 8) * 8 };
+      ghost.style.left = at.x + "px";
+      ghost.style.top = at.y + "px";
+    };
+    const up = () => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", up);
+      target.removeEventListener("pointercancel", up);
+      ghost.remove();
+      if (moved) cpDuplicate(a, at);
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", up);
+    target.addEventListener("pointercancel", up);
+  }
+  // Holding Option or ⌘ over the canvas shows the copy cursor on screens.
+  const dupKeys = (e) => viewport.classList.toggle("dup-mode", isCanvas() && (e.altKey || e.metaKey));
+  addEventListener("keydown", dupKeys);
+  addEventListener("keyup", dupKeys);
+  addEventListener("blur", () => viewport.classList.remove("dup-mode"));
+  async function cpDuplicate(a, at) {
     if (!a) return;
     const [w, h] = size(a);
     const pr = itemRect(a);
-    const spot = freeSpot(pr.x + pr.w + CV_GAP, pr.y, w, h);
+    const spot = at || freeSpot(pr.x + pr.w + CV_GAP, pr.y, w, h);
     try {
       const c = await cpCall("POST", "/__ui-tweaks/copies", { name: (a.name || a.url) + " copy", url: a.url, device: a.device, from: a.id, x: spot.x, y: spot.y });
       note("Copying the app for “" + c.name + "” on the branch " + c.branch + ". It appears live on the canvas when its dev server is up.");
@@ -2807,16 +2880,21 @@ export function studioPage(appPath, copy = null) {
   }
   function cpApply(c, button) {
     if (!c.changed) return note("Nothing has changed in “" + c.name + "” yet: tweak it or ask Claude first.");
-    const pop = cpPop(button, '<h4>Apply to a new branch</h4><p>Commits the ' + c.changed + ' changed file' + (c.changed === 1 ? "" : "s") + ' to <b>' + esc(c.branch) + '</b> and puts the copy away. Your checkout isn’t touched: merge the branch or open a pull request from it when you’re ready.' + (c.carried ? " Its first commit holds the uncommitted work you had when you made the copy." : "") + '</p><div class="cn-actions"><button class="cn-cancel">Cancel</button><button class="cn-go primary">Apply</button></div>');
+    const pop = cpPop(button, '<h4>Apply to your app</h4><p>Puts the ' + c.changed + ' changed file' + (c.changed === 1 ? "" : "s") + ' into your app, so the live screen updates (uncommitted: review and commit as usual), and puts the copy away. It’s also kept on <b>' + esc(c.branch) + '</b>.</p><div class="cn-actions"><button class="cn-cancel">Cancel</button><button class="cn-go primary">Apply</button></div>');
     pop.querySelector(".cn-go").addEventListener("click", async (e) => {
-      e.currentTarget.disabled = true;
+      const go = e.currentTarget;
+      go.disabled = true;
       try {
         const out = await cpCall("POST", "/__ui-tweaks/copies/" + c.id + "/apply", {});
         pop.hidden = true;
-        note("Committed " + out.files.length + " file" + (out.files.length === 1 ? "" : "s") + " to " + out.branch + " (" + out.sha + "). Merge it when you’re ready: git merge " + out.branch);
+        note("Applied “" + c.name + "” to your app: " + out.files.length + " file" + (out.files.length === 1 ? "" : "s") + " changed. Also on " + out.branch + ".", { label: "Undo", run: async () => {
+          try { await cpCall("POST", "/__ui-tweaks/copies/" + out.undo + "/undo"); note("Took “" + c.name + "” back out of your app. It’s still on " + out.branch + "."); } catch (err) { note("Couldn’t undo it: " + err.message); }
+          drawCanvas();
+        } });
         if (cv.live === c.id) cpLive(null);
+        if (c.from) (cv.wasLive = cv.wasLive || new Set()).add(c.from);
         cpLoad();
-      } catch (err) { e.currentTarget.disabled = false; note("Couldn’t apply it: " + err.message); }
+      } catch (err) { go.disabled = false; note("Couldn’t apply it: " + err.message); }
     });
   }
   function cpDelete(c, button) {
@@ -3862,6 +3940,7 @@ export function createTweaksHandler({ root, getVersion, commit = false, copyOf =
           if (id && req.method === "POST" && action === "start") return send(res, 200, await startCopy(root, id));
           if (id && req.method === "POST" && action === "stop") return send(res, 200, { ok: stopCopy(root, id) });
           if (id && req.method === "POST" && action === "apply") return send(res, 200, await applyCopy(root, id, body));
+          if (id && req.method === "POST" && action === "undo") return send(res, 200, await undoApply(root, id));
           if (id && req.method === "PATCH") return send(res, 200, await moveCopy(root, id, body));
           if (id && req.method === "DELETE") return send(res, 200, await deleteCopy(root, id));
           return send(res, 404, { error: "unknown copies route" });

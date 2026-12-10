@@ -1,8 +1,8 @@
 // Canvas copies: "Duplicate" on a screen makes a real copy of the app to explore a design in. Each copy is a
 // git worktree on its own branch (tweak/<name>), outside the project like the versions, with your uncommitted
 // work carried over, and its own dev server running the kit, so it can be tweaked by hand or by prompt without
-// touching your checkout. Apply commits what changed in it to its branch and puts the copy away; Delete drops
-// it and its branch. The list lives in .ui-tweaks/copies.json (this machine's, not shared).
+// touching your checkout. Apply puts what changed in it into your app (so the live screen updates), keeps it
+// on its branch and puts the copy away; Delete drops it and its branch. The list lives in .ui-tweaks/copies.json (this machine's, not shared).
 import { execFile } from "node:child_process";
 import { constants, existsSync, promises as fs } from "node:fs";
 import os from "node:os";
@@ -224,22 +224,82 @@ async function putAway(root, copy) {
 }
 
 /**
- * Apply: commits what the copy changed to its branch (tweak/<name>), then puts the copy away. Your checkout
- * isn't touched; the branch is there to review, merge or open a pull request from.
+ * Apply: puts what the copy changed into your app (your working files, uncommitted, so the live screen updates
+ * and you review and commit it as usual), records it on the copy's branch (tweak/<name>), and puts the copy
+ * away. Refused, with nothing changed, when your files moved on in the same places since the copy was made.
+ * Undo (undoApply) takes it back out while those files are still as Apply left them.
  */
 export async function applyCopy(root, id, { message } = {}) {
   const copy = (await readCopies(root)).find((c) => c.id === id);
   if (!copy) throw oops("That copy is gone", 404);
   if (!existsSync(copy.dir)) throw oops("This copy's folder is gone; delete it from the canvas.");
+  if (!copy.base) throw oops("This copy isn't ready yet.");
   const paths = await changedPaths(copy, await status(copy.dir));
   if (!paths.length) throw oops("Nothing has changed in this copy yet.");
   const added = await git(copy.dir, ["add", "-A", "--", ...paths]);
   if (!added.ok) throw oops(`Couldn't stage the copy's changes: ${added.err}`, 500);
+  // Files untracked in your project are copied across as they are; the rest goes over as a patch.
+  const loose = paths.filter((p) => copy.untracked && copy.untracked[p]);
+  const tracked = paths.filter((p) => !loose.includes(p));
+  const diff = tracked.length ? await gitRaw(copy.dir, ["diff", "--cached", "--binary", copy.base, "--", ...tracked]) : Buffer.alloc(0);
+  const store = path.join(root, ".ui-tweaks", "applied");
+  await fs.mkdir(store, { recursive: true });
+  const patch = path.join(store, `${copy.id}.patch`);
+  await fs.writeFile(patch, diff);
+  if (diff.length) {
+    const check = await git(root, ["apply", "--check", "--binary", "--whitespace=nowarn", patch]);
+    if (!check.ok) throw oops(`Your app changed in the same places since this copy was made, so it can't go in cleanly (${check.err.split("\n")[0]}). It's still here: delete it and duplicate again, or merge its branch ${copy.branch} by hand.`, 409);
+  }
   const done = await commit(copy.dir, String(message || "").trim().slice(0, 200) || `Design: ${copy.name} (from the canvas)`);
   if (!done.ok) throw oops(`Couldn't commit the copy's changes: ${done.err}`, 500);
   const sha = (await git(copy.dir, ["rev-parse", "--short", "HEAD"])).out;
+  if (diff.length) {
+    const applied = await git(root, ["apply", "--binary", "--whitespace=nowarn", patch]);
+    if (!applied.ok) throw oops(`Couldn't put it into your app: ${applied.err}. It's on the branch ${copy.branch}.`, 500);
+  }
+  // The loose files: what they were in your project is kept for Undo.
+  const before = {};
+  for (const rel of loose) {
+    const from = path.join(copy.dir, rel);
+    const to = path.join(root, rel);
+    before[rel] = existsSync(to) ? (await fs.readFile(to)).toString("base64") : null;
+    if (existsSync(from)) { await fs.mkdir(path.dirname(to), { recursive: true }); await fs.copyFile(from, to); }
+    else await fs.rm(to, { force: true });
+  }
+  const after = {};
+  for (const rel of loose) after[rel] = existsSync(path.join(root, rel)) ? (await fs.readFile(path.join(root, rel))).toString("base64") : null;
+  await fs.writeFile(path.join(store, `${copy.id}.json`), JSON.stringify({ id: copy.id, name: copy.name, branch: copy.branch, patch: !!diff.length, before, after, at: Date.now() }));
   await putAway(root, copy);
-  return { ok: true, branch: copy.branch, sha, files: paths, carried: !!copy.carried };
+  return { ok: true, branch: copy.branch, sha, files: paths, carried: !!copy.carried, undo: copy.id };
+}
+
+/** Undo an Apply: takes the copy's changes back out of your app (the branch stays). */
+export async function undoApply(root, id) {
+  const store = path.join(root, ".ui-tweaks", "applied");
+  const safe = String(id).replace(/[^a-z0-9]/gi, "");
+  let rec;
+  try { rec = JSON.parse(await fs.readFile(path.join(store, `${safe}.json`), "utf8")); } catch { throw oops("There's nothing to undo for that copy.", 404); }
+  const patch = path.join(store, `${safe}.patch`);
+  if (rec.patch) {
+    const check = await git(root, ["apply", "-R", "--check", "--binary", "--whitespace=nowarn", patch]);
+    if (!check.ok) throw oops(`Those files have changed since, so it can't be taken out cleanly. It's on the branch ${rec.branch}.`, 409);
+  }
+  for (const [rel, now] of Object.entries(rec.after || {})) {
+    const cur = existsSync(path.join(root, rel)) ? (await fs.readFile(path.join(root, rel))).toString("base64") : null;
+    if (cur !== now) throw oops(`${rel} has changed since, so it can't be taken out cleanly.`, 409);
+  }
+  if (rec.patch) {
+    const r = await git(root, ["apply", "-R", "--binary", "--whitespace=nowarn", patch]);
+    if (!r.ok) throw oops(`Couldn't take it out: ${r.err}`, 500);
+  }
+  for (const [rel, was] of Object.entries(rec.before || {})) {
+    const to = path.join(root, rel);
+    if (was === null) await fs.rm(to, { force: true });
+    else await fs.writeFile(to, Buffer.from(was, "base64"));
+  }
+  await fs.rm(patch, { force: true });
+  await fs.rm(path.join(store, `${safe}.json`), { force: true });
+  return { ok: true, branch: rec.branch };
 }
 
 /** Delete: the copy, its folder and its branch, with whatever was explored in it. */

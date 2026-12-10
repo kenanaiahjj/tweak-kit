@@ -778,6 +778,7 @@ export function studioPage(appPath, copy = null) {
   .cv-bar button:hover { background: rgba(255,255,255,.14); }
   .cv-bar .cv-legend { display: inline-flex; align-items: center; gap: 6px; padding: 0 6px 0 8px; color: rgba(255,255,255,.6); font-size: 12px; }
   .cv-bar .cv-legend i { width: 10px; height: 10px; border-radius: 3px; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.45); }
+  .cv-bar .cv-legend i.lg-copy { margin-left: 8px; box-shadow: inset 0 0 0 1.5px #4ade80; background: rgba(74,222,128,.16); }
   .cv-bar .cv-legend i.ex { margin-left: 8px; box-shadow: inset 0 0 0 1.5px #a78bfa; background: rgba(167,139,250,.18); }
   .cv-tag { flex: none; padding: 0 calc(6px * var(--iz)); border-radius: calc(4px * var(--iz)); background: #a78bfa; color: #1b1530; font-weight: 600; font-size: calc(11px * var(--iz)); line-height: calc(18px * var(--iz)); align-self: center; }
   /* Under the card, first in its actions row: it never covers the design. */
@@ -787,6 +788,11 @@ export function studioPage(appPath, copy = null) {
   .cv-bar button.primary { background: #a78bfa; color: #1b1530; font-weight: 600; }
   .cv-bar button.primary:hover { background: #b9a2fc; }
   .cv-branch path.cv-reach { stroke: rgba(167,139,250,.7); }
+  /* The canvas is home: only what works on it shows; screen tools and the panel come back with an open screen. */
+  .on-canvas .focus-only, .on-canvas .toolbar .prev, .on-canvas .toolbar .next, .on-canvas .focus-pick, .on-canvas .vs-modes, .on-canvas .guides-toggle, .on-canvas .scheme-seg, .on-canvas .wd-toggle, .on-canvas .phone-toggle, .on-canvas .vs-toggle, .on-canvas .toolbar .sep { display: none !important; }
+  .on-canvas #ui-tweaks-root { display: none; }
+  .on-canvas .tb-break { display: none; } /* one row is enough */
+  .on-canvas .tb-group.tb-end { order: 10; }
   /* Canvas copies: live, on their own branch. Green: running code, unlike the violet explorations. */
   .cv-copy .cv-tag { background: #4ade80; color: #0b2414; }
   .cv-copy .cv-head .cv-meta { padding: 0 calc(6px * var(--iz)); border-radius: calc(4px * var(--iz)); background: rgba(74,222,128,.14); color: #86efac; }
@@ -801,6 +807,9 @@ export function studioPage(appPath, copy = null) {
   .cp-state { display: grid; justify-items: center; gap: calc(10px * var(--iz)); max-width: 80%; text-align: center; }
   .cp-state small { color: rgba(255,255,255,.4); font-size: calc(11.5px * var(--iz)); text-wrap: pretty; }
   .cp-state button { height: calc(30px * var(--iz)); padding: 0 calc(14px * var(--iz)); border: 0; border-radius: calc(8px * var(--iz)); background: #4ade80; color: #0b2414; font: 600 calc(12.5px * var(--iz)) system-ui, -apple-system, sans-serif; cursor: pointer; }
+  .pages button.pg-copy i { flex: none; width: 8px; height: 8px; margin-right: 8px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px #4ade80; background: rgba(74,222,128,.2); }
+  .pages button.pg-copy .src { display: inline; margin-left: auto; color: var(--dim); font-family: inherit; font-size: 11px; }
+  .cv-rename { width: calc(180px * var(--iz)); height: calc(20px * var(--iz)); padding: 0 calc(6px * var(--iz)); border: 0; border-radius: calc(4px * var(--iz)); background: rgba(255,255,255,.1); color: #fff; font: inherit; outline: none; box-shadow: inset 0 0 0 calc(1px * var(--iz)) #4ade80; }
   .cn-actions button.danger { background: #f87171; color: #2a0b0b; font-weight: 600; }
   .cn-actions button:disabled { opacity: .5; cursor: default; }
   .cp-pop p b { color: #fff; font-weight: 600; }
@@ -885,7 +894,7 @@ export function studioPage(appPath, copy = null) {
           <button class="dup" title="Duplicate this screen: a real copy of your app on its own branch, live on the canvas, to change by hand or by prompt">Duplicate</button>
         </span>
       </span>
-      <span class="tb-group focus-tools">
+      <span class="tb-group focus-tools focus-only">
         <select class="focus-device" title="Device"></select>
         <button class="focus-turn" data-icon="rotate" title="Rotate">⟲</button>
         <span class="ws"><input type="range" class="width-slider" min="280" max="1920" step="1" title="Width: drag to watch the layout respond (ticks are your breakpoints); pick a device to reset" /><span class="ws-ticks"></span></span>
@@ -916,7 +925,7 @@ export function studioPage(appPath, copy = null) {
       </span>
       <span class="tb-group">
         <button class="gal-toggle" data-icon="components" data-label="Components" title="Every component in the app, as it appears on your screens, side by side with its variants">Components</button>
-        <button class="copy-toggle" data-icon="type" data-label="Copy" title="Every text on every screen in one table: fix typos and wording in bulk, then send the changes as one batch">Copy</button>
+        <button class="copy-toggle" data-icon="type" data-label="Text" title="Every text on every screen in one table: fix typos and wording in bulk, then send the changes as one batch">Copy</button>
         <button class="ck-all-toggle" data-icon="check-circle" data-label="Check all" title="Check every screen: layout (also at 320px wide), contrast, tap targets, labels, keyboard and off-token values, with the worst screens first">✓ All screens</button>
         <button class="ex-toggle" data-icon="sparkles" data-label="Explorations" hidden title="Your explorations: reopen the variations Claude made for an element">✦ Explorations</button>
       </span>
@@ -933,7 +942,7 @@ export function studioPage(appPath, copy = null) {
       <div class="viewport">
         <div class="dots"></div>
         <div class="world"></div>
-        <div class="cv-bar" hidden><b>Canvas</b><span class="cv-count"></span><button class="cv-concept primary" title="A screen for a feature your app doesn't have yet: describe it, Claude designs it in your app's look">New concept</button><button class="cv-refresh" title="Take a fresh picture of every screen">Refresh pictures</button><button class="cv-fit" title="Fit everything (⇧1)">Fit</button><span class="cv-legend"><i class="code"></i>Your app (in code)<i class="ex"></i>Exploration</span><span class="cv-hint">Double-click to work on a screen</span></div>
+        <div class="cv-bar" hidden><b>Canvas</b><span class="cv-count"></span><button class="cv-concept primary" title="A screen for a feature your app doesn't have yet: describe it, Claude designs it in your app's look">New concept</button><button class="cv-refresh" title="Take a fresh picture of every screen">Refresh pictures</button><span class="cv-legend"><i class="code"></i>Your app<i class="lg-copy"></i>Copy (live, own branch)<i class="ex"></i>Exploration</span><span class="cv-hint">Double-click to work on a screen</span></div>
         <div class="shield"></div>
       </div>
     </div>
@@ -1567,12 +1576,22 @@ export function studioPage(appPath, copy = null) {
       // A run that changed nothing but says why (older ones were filed as failed) reads as its summary.
       (find && !finding ? (() => { const bad = find.status === "failed" && !(find.summary && !find.needs); return '<div class="pg-last' + (bad ? " err" : "") + '" title="' + esc(find.summary || find.error || "") + '">' + esc("Last run: " + (bad ? find.needs || find.error || "didn't finish" : find.summary || "done")) + "</div>"; })() : "") + "</div>" +
       // Every screen in canvas.json: the app's routes, plus the screens and states reached by ?screen= / ?fixture=.
+      // Canvas copies, each a live copy of the app on its own branch: a pick flies to it.
+      (cv.copies.length ? "<h4>Copies <span>" + cv.copies.length + "</span></h4>" + '<div class="pg-list">' + cv.copies.map((c) => '<button class="pg-route pg-screen pg-copy' + (c.id === cv.sel ? " on" : "") + '" data-copy="' + esc(c.id) + '" title="' + esc(c.branch) + '"><i></i><span class="name">' + esc(c.name) + '</span><span class="src">' + esc(c.status === "ready" ? (c.changed ? c.changed + " changed" : "") : CP_STATUS[c.status] || c.status) + "</span></button>").join("") + "</div>" : "") +
       "<h4>Screens <span>" + screens.length + "</span></h4>" +
-      '<div class="pg-list">' + screens.map((a) => '<button class="pg-route pg-screen' + (a.id === fid ? " on" : "") + '" data-screen="' + esc(a.id) + '" title="' + esc(a.url) + '"><span class="name">' + esc(a.name || a.url) + '</span>' + (hasThere(a) === false ? '<span class="miss" title="Not a screen in the version on the right">only here</span>' : "") + '<span class="src">' + esc((a.url || "/").replace(/^\\/\\??/, "") || "/") + "</span></button>").join("") + "</div>" +
+      '<div class="pg-list">' + screens.map((a) => '<button class="pg-route pg-screen' + (a.id === (isCanvas() ? cv.sel : fid) ? " on" : "") + '" data-screen="' + esc(a.id) + '" title="' + esc(a.url) + '"><span class="name">' + esc(a.name || a.url) + '</span>' + (hasThere(a) === false ? '<span class="miss" title="Not a screen in the version on the right">only here</span>' : "") + '<span class="src">' + esc((a.url || "/").replace(/^\\/\\??/, "") || "/") + "</span></button>").join("") + "</div>" +
       "<h4>Routes <span>" + data.routes.length + "</span></h4>" +
       (data.routes.length === 1 && screens.length > 1 ? '<div class="pages-empty">One URL: this app switches screens without changing the path, so they\\'re listed under Screens.</div>' : "") +
       (data.routes.length ? '<div class="pg-list">' + data.routes.map((r) => '<button class="pg-route' + (have.has(r.path) ? " have" : "") + '" data-path="' + esc(r.path) + '"' + (r.params ? ' data-params="1" title="Has a parameter: click to give it a value"' : have.has(r.path) ? ' title="Already a screen: click to add another"' : "") + ">" + (data.pending.includes(r.path) ? "<i title='Has pending tweaks'></i>" : "") + '<span class="path">' + esc(r.path) + "</span>" + (have.has(r.path) ? '<span class="src tick">✓</span>' : "") + '<span class="src">' + (r.params ? "needs value" : esc(r.source)) + "</span></button>").join("") + "</div>" : '<div class="pages-empty">No routes found. If the app switches screens without URLs, use Find screens.</div>');
-    for (const b of box.querySelectorAll("button[data-screen]")) b.addEventListener("click", () => { select(b.dataset.screen); setMode("focus", b.dataset.screen); loadPages(); });
+    // On the canvas a pick flies to the screen's card (double-click or Enter opens it); on a screen it switches screens.
+    for (const b of box.querySelectorAll("button[data-copy]")) {
+      b.addEventListener("click", () => { if (!isCanvas()) setMode("canvas"); cvSelect(b.dataset.copy); cvFlyTo(itemById(b.dataset.copy)); loadPages(); });
+      b.addEventListener("dblclick", () => cpOpen(itemById(b.dataset.copy)));
+    }
+    for (const b of box.querySelectorAll("button[data-screen]")) {
+      b.addEventListener("click", () => { if (isCanvas()) { cvSelect(b.dataset.screen); cvFlyTo(itemById(b.dataset.screen)); loadPages(); return; } select(b.dataset.screen); setMode("focus", b.dataset.screen); loadPages(); });
+      b.addEventListener("dblclick", () => { if (isCanvas()) { select(b.dataset.screen); setMode("focus", b.dataset.screen); loadPages(); } });
+    }
     for (const b of box.querySelectorAll("button[data-path]")) b.addEventListener("click", () => {
       const p = b.dataset.params ? fillParams(b.dataset.path) : b.dataset.path;
       if (!p) return;
@@ -2485,7 +2504,11 @@ export function studioPage(appPath, copy = null) {
     });
     if (kind !== "pending") {
       el.addEventListener("pointerdown", (e) => { if (!e.target.closest("button")) cvSelect(it.id); });
-      el.addEventListener("dblclick", (e) => { if (!e.target.closest("button")) cvOpen(itemById(it.id)); });
+      el.addEventListener("dblclick", (e) => {
+        if (e.target.closest("button, input")) return;
+        if (kind === "copy" && e.target.closest(".cv-head")) return card.rename && card.rename(); // its name: rename
+        cvOpen(itemById(it.id));
+      });
     }
     if (kind === "screen") {
       const b = Object.assign(document.createElement("button"), { textContent: "Duplicate", title: "A real copy of your app on its own branch, live beside this screen: change it by hand or by prompt, then apply it to a new branch" });
@@ -2495,6 +2518,28 @@ export function studioPage(appPath, copy = null) {
     if (kind === "copy") {
       const actions = el.querySelector(".cv-actions");
       const btn = (text, title, run, cls) => { const b = Object.assign(document.createElement("button"), { textContent: text, title }); if (cls) b.className = cls; b.addEventListener("click", (e) => { e.stopPropagation(); const c = itemById(it.id); if (c) run(c, b); }); actions.insertBefore(b, actions.querySelector(".cv-flag")); };
+      // Double-click its name to rename it (the branch keeps its name).
+      const nameEl = el.querySelector(".cv-name");
+      el.querySelector(".cv-head").title = "Drag to move · double-click to rename";
+      card.rename = () => {
+        const c = itemById(it.id);
+        if (!c) return;
+        const input = Object.assign(document.createElement("input"), { className: "cv-rename", value: c.name, spellcheck: false });
+        nameEl.replaceChildren(input);
+        input.focus();
+        input.select();
+        let done = false;
+        const finish = async (keep) => {
+          if (done) return;
+          done = true;
+          const name = input.value.trim();
+          nameEl.textContent = keep && name ? name : c.name;
+          if (keep && name && name !== c.name) { c.name = name; try { await cpCall("PATCH", "/__ui-tweaks/copies/" + c.id, { name }); } catch (err) { note("Couldn\u2019t rename it: " + err.message); } cpLoad(); }
+        };
+        input.addEventListener("keydown", (ev) => { ev.stopPropagation(); if (ev.key === "Enter") finish(true); if (ev.key === "Escape") finish(false); });
+        input.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+        input.addEventListener("blur", () => finish(true));
+      };
       btn("Prompt", "Ask Claude to change this copy", cpPrompt, "primary");
       btn("Edit", "Open it in its own studio to tweak by hand (Back returns here)", cpEdit);
       btn("Apply", "Commit what changed to its branch and put the copy away", cpApply);
@@ -2559,6 +2604,9 @@ export function studioPage(appPath, copy = null) {
       world.prepend(cv.layer);
     }
     cv.layer.hidden = !isCanvas();
+    // On the canvas the toolbar keeps what works there, and the panel steps aside (it belongs to an open screen).
+    const studioEl = document.querySelector(".studio");
+    if (studioEl.classList.contains("on-canvas") !== isCanvas()) { studioEl.classList.toggle("on-canvas", isCanvas()); measureChrome(); }
     $(".canvas-toggle").hidden = isCanvas();
     $(".dup").hidden = isCanvas() || !!COPY; // on the canvas each screen has its own Duplicate
     drawCvBar();
@@ -2631,7 +2679,8 @@ export function studioPage(appPath, copy = null) {
     bar.hidden = !isCanvas();
     if (!isCanvas()) return;
     const n = cvVariants().length;
-    bar.querySelector(".cv-count").textContent = canvas.artboards.length + " screens" + (n ? " · " + n + " variation" + (n === 1 ? "" : "s") : "") + (cv.queue.length ? " · picturing " + cv.queue.length + "…" : "");
+    const nc = cv.copies.length;
+    bar.querySelector(".cv-count").textContent = canvas.artboards.length + " screens" + (nc ? " · " + nc + " cop" + (nc === 1 ? "y" : "ies") : "") + (n ? " · " + n + " variation" + (n === 1 ? "" : "s") : "") + (cv.queue.length ? " · picturing " + cv.queue.length + "…" : "");
   }
   function fitCanvas(tries = 0) {
     // Not laid out yet (the first frame of a page load): once it is.
@@ -2682,6 +2731,9 @@ export function studioPage(appPath, copy = null) {
     } catch {}
     cv.copiesAt = Date.now();
     if (isCanvas()) drawCanvas();
+    // The Screens list names the copies too: redrawn when one comes, goes, is renamed or changes state.
+    const sig = cv.copies.map((c) => [c.id, c.name, c.status, c.changed].join(":")).join("|");
+    if (sig !== cv.copiesSig) { cv.copiesSig = sig; if (view.pages) loadPages(); }
     const settling = cv.copies.some((c) => c.busy || !["ready", "stopped", "failed"].includes(c.status));
     cpLoad.timer = setTimeout(cpLoad, settling ? 1500 : 5000);
   }
@@ -2711,16 +2763,20 @@ export function studioPage(appPath, copy = null) {
     cv.live = id;
     for (const [cid, card] of cv.cards) card.el.classList.toggle("live", card.kind === "copy" && cid === id);
   }
+  // Centre the camera on a card, zoomed so it fits (not past 100%).
+  function cvFlyTo(it, live) {
+    if (!it) return;
+    const r = itemRect(it);
+    const z = live ? Math.min(1, (viewport.clientWidth - 120) / r.w, (viewport.clientHeight - 150) / r.h) : Math.max(cam.z, Math.min(0.6, (viewport.clientHeight - 200) / r.h));
+    cam = { z, x: (viewport.clientWidth - r.w * z) / 2 - r.x * z, y: live ? 96 - r.y * z : (viewport.clientHeight - r.h * z) / 2 - r.y * z };
+    applyCam();
+  }
   function cpOpen(c) {
     if (!c) return;
     if (c.status !== "ready") return c.status === "stopped" || c.status === "failed" ? cpStart(c) : note(CP_STATUS[c.status] || "Not ready yet");
     cvSelect(c.id);
     cpLive(c.id);
-    const r = itemRect(c);
-    // Zoom in on it: the canvas is the focus view.
-    const z = Math.min(1, (viewport.clientWidth - 120) / r.w, (viewport.clientHeight - 150) / r.h);
-    cam = { z, x: (viewport.clientWidth - r.w * z) / 2 - r.x * z, y: 96 - r.y * z };
-    applyCam();
+    cvFlyTo(c, true); // zoom in on it: the canvas is the focus view
   }
   function cpPop(button, html) {
     const pop = $(".cp-pop");
@@ -2781,7 +2837,8 @@ export function studioPage(appPath, copy = null) {
     location.href = c.url + "/__ui-tweaks/studio?path=" + encodeURIComponent(c.path || "/");
   }
   function fillCopy(card, c) {
-    card.el.querySelector(".cv-name").textContent = c.name;
+    const nameEl = card.el.querySelector(".cv-name");
+    if (!nameEl.querySelector("input")) nameEl.textContent = c.name; // not while it's being renamed
     card.el.querySelector(".cv-meta").textContent = c.branch;
     card.el.title = "A copy of your app on the branch " + c.branch + ": double-click to use it here";
     const flag = card.el.querySelector(".cv-flag");
@@ -2955,7 +3012,6 @@ export function studioPage(appPath, copy = null) {
     if (document.querySelector(".guides-pop:not([hidden]), .vs-pop:not([hidden]), .overview-pop:not([hidden]), .rv-pop:not([hidden]), .explore:not([hidden]), .ck-all:not([hidden]), .gallery:not([hidden])")) return;
     toCanvas();
   }, true);
-  $(".cv-bar .cv-fit").addEventListener("click", () => fitCanvas());
   $(".cv-bar .cv-concept").addEventListener("click", (e) => openConceptForm(e.currentTarget));
   addEventListener("pointerdown", (e) => { const pop = $(".cv-new"); if (!pop.hidden && !e.target.closest(".cv-new, .cv-concept")) pop.hidden = true; });
   $(".cv-bar .cv-refresh").addEventListener("click", () => { queuePictures(true); note("Taking a fresh picture of every screen, one at a time…"); });

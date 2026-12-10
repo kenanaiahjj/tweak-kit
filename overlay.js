@@ -2039,6 +2039,9 @@
   };
   const panel = $(".panel");
   const launch = $(".launch");
+  // Shown live on another page (a copy on the studio's canvas, another origin): no launcher over the app;
+  // it's edited from its own studio. Alt+T still opens the panel.
+  if (window.parent !== window && !STUDIO) launch.style.display = "none";
 
   function toast(text) {
     const t = $(".toast");

@@ -293,7 +293,7 @@ function send(res, status, body, type = "application/json") {
  * device, kept in .ui-tweaks/canvas.json) with the overlay's own panel docked on the right.
  * The overlay in the first artboard docks its panel here; clicking in any artboard moves it there.
  */
-export function studioPage(appPath, copy = null) {
+export function studioPage(appPath, copy = null, project = "") {
   const safe = typeof appPath === "string" && appPath.startsWith("/") && !appPath.startsWith("//") ? appPath : "/";
   const src = JSON.stringify(safe).replace(/</g, "\\u003c");
   // In a canvas copy's own studio: which copy, and the project's studio to go back to.
@@ -377,7 +377,7 @@ export function studioPage(appPath, copy = null) {
   .viewport { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--bg); cursor: default; }
   .viewport.panning, .viewport.hand { cursor: grab; }
   .viewport.panning { cursor: grabbing; }
-  .dots { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(rgba(var(--tk-fg, 255,255,255), .07) 1px, transparent 1px); }
+  .dots { position: absolute; inset: 0; pointer-events: none; background-image: radial-gradient(rgba(var(--dot, var(--tk-fg, 255,255,255)), .09) 1px, transparent 1px); }
   .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   .shield { position: absolute; inset: 0; z-index: 5; display: none; }
   .viewport.hand .shield, .viewport.panning .shield { display: block; }
@@ -893,6 +893,67 @@ export function studioPage(appPath, copy = null) {
   .cv-side .sd-file pre .add { background: rgba(74,222,128,.13); color: var(--tk-hi, #fff); }
   .cv-side .sd-file pre .del { background: rgba(248,113,113,.13); color: rgba(var(--tk-fg, 255,255,255), .6); text-decoration: line-through; text-decoration-color: rgba(248,113,113,.4); }
   .cv-side .sd-file pre .hunk { color: rgba(var(--tk-fg, 255,255,255), .35); padding-top: 4px; }
+  /* The canvas, Dessn's way: sidebar on the left, the selection's panel on the right, tools at the bottom, no top bar. */
+  .on-canvas .toolbar, .on-canvas .cv-bar { display: none !important; }
+  .on-canvas .pages:not(.vs-pages) { display: block !important; width: 248px; padding: 0 10px 12px; }
+  .studio:not(.on-canvas) .sb-top { display: none; }
+  .sb-top { position: sticky; top: 0; z-index: 2; margin: 0 -10px 8px; padding: 10px 10px 8px; background: var(--bar); }
+  .sb-head { display: flex; align-items: center; gap: 6px; height: 32px; }
+  .sb-head b { flex: 1; min-width: 0; text-align: left; font-size: 13px; font-weight: 600; color: var(--tk-hi, #fff); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sb-exit { width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: rgba(var(--tk-fg, 255,255,255), .6); cursor: pointer; }
+  .sb-exit:hover { background: rgba(var(--tk-fg, 255,255,255), .08); color: var(--tk-hi, #fff); }
+  .sb-search { display: flex; align-items: center; height: 30px; margin: 6px 0 10px; padding: 0 8px; border-radius: 8px; background: rgba(var(--tk-fg, 255,255,255), .06); }
+  .sb-search:focus-within { box-shadow: inset 0 0 0 1px #0d99ff; }
+  .sb-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--tk-hi, #fff); font: 500 12.5px system-ui, -apple-system, sans-serif; }
+  .sb-search kbd { font: 500 11px system-ui, sans-serif; color: rgba(var(--tk-fg, 255,255,255), .35); }
+  .sb-lib h4, .pages .pg-body h4 { margin: 10px 0 4px; padding: 0 6px; font: 600 11px system-ui, -apple-system, sans-serif; color: rgba(var(--tk-fg, 255,255,255), .45); }
+  .sb-lib { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .sb-lib h4 { grid-column: 1 / -1; margin-top: 0; }
+  .sb-lib button, .sb-lib a { height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: rgba(var(--tk-fg, 255,255,255), .75); font: 500 12.5px system-ui, -apple-system, sans-serif; text-align: left; text-decoration: none; display: flex; align-items: center; cursor: pointer; }
+  .sb-lib button:hover, .sb-lib a:hover { background: rgba(var(--tk-fg, 255,255,255), .07); color: var(--tk-hi, #fff); }
+  .on-canvas .pages .pg-route { background: transparent; }
+  .on-canvas .pages .pg-route:hover { background: rgba(var(--tk-fg, 255,255,255), .06); }
+  .on-canvas .pages .pg-route.on { background: rgba(13,153,255,.18); }
+  .on-canvas .pages .pages-actions { display: none; }
+  .cv-side { display: flex; }
+  .cv-side .sd-zoom { display: flex; align-items: center; justify-content: flex-end; gap: 2px; height: 44px; padding: 0 10px; border-bottom: 1px solid rgba(var(--tk-fg, 255,255,255), .06); flex: none; }
+  .cv-side .sd-zoom button { height: 28px; min-width: 28px; padding: 0 6px; border-radius: 6px; background: transparent; color: rgba(var(--tk-fg, 255,255,255), .7); font-variant-numeric: tabular-nums; }
+  .cv-side .sd-zoom button:hover { background: rgba(var(--tk-fg, 255,255,255), .08); color: var(--tk-hi, #fff); }
+  .cv-side .sd-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
+  .cv-side .sd-colors { display: flex; gap: 6px; }
+  .cv-side .sw { position: relative; width: 26px; height: 26px; padding: 0; border-radius: 7px; box-shadow: inset 0 0 0 1px rgba(var(--tk-fg, 255,255,255), .15); cursor: pointer; }
+  .cv-side .sw.auto { background: linear-gradient(135deg, #f5f5f5 50%, #1e1e1e 50%); }
+  .cv-side .sw.pick { background: conic-gradient(#f87171, #fbbf24, #4ade80, #60a5fa, #c084fc, #f87171); overflow: hidden; }
+  .cv-side .sw.pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .cv-side .sw.on { box-shadow: 0 0 0 2px var(--tk-n212121, #212121), 0 0 0 4px #0d99ff; }
+  .cv-side .sd-list { display: flex; flex-direction: column; margin: 0 -8px; }
+  .cv-side .sd-list button { display: flex; justify-content: space-between; height: 30px; padding: 0 8px; border-radius: 6px; background: transparent; color: rgba(var(--tk-fg, 255,255,255), .85); text-align: left; }
+  .cv-side .sd-list button:hover { background: rgba(var(--tk-fg, 255,255,255), .07); }
+  .cv-side .sd-list kbd { all: unset; color: rgba(var(--tk-fg, 255,255,255), .35); font-size: 11.5px; }
+  .cv-side .sd-legend { display: flex; flex-direction: column; gap: 6px; color: rgba(var(--tk-fg, 255,255,255), .65); }
+  .cv-side .sd-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 3px; vertical-align: -1px; }
+  .cv-side .sd-legend .code { box-shadow: inset 0 0 0 2px #4ade80; }
+  .cv-side .sd-legend .lg-copy { background: #4ade80; }
+  .cv-side .sd-legend .ex { background: #a78bfa; }
+  .cv-tools { position: absolute; left: calc((100% - 336px) / 2); bottom: 16px; translate: -50% 0; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--tk-n262626, #262626); box-shadow: 0 0 0 1px rgba(var(--tk-fg, 255,255,255), .1), 0 8px 24px rgba(0,0,0,calc(.4 * var(--tk-sh, 1))); }
+  .cv-tools[hidden], .editing-copy .cv-tools, .full .cv-tools { display: none; }
+  .panels-off .cv-tools { left: 50%; }
+  .cv-tools button { width: 34px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: rgba(var(--tk-fg, 255,255,255), .75); cursor: pointer; transition: background-color .15s, color .15s; }
+  .cv-tools button:hover { background: rgba(var(--tk-fg, 255,255,255), .08); color: var(--tk-hi, #fff); }
+  .cv-tools button.on { background: #0d99ff; color: #fff; }
+  .cv-tools button:active { scale: .96; }
+  .cv-tools svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .cv-tools i { width: 1px; height: 18px; margin: 0 4px; background: rgba(var(--tk-fg, 255,255,255), .12); }
+  .panels-off .pages:not(.vs-pages), .panels-off .cv-side, .full .pages:not(.vs-pages), .full .cv-side { display: none !important; }
+  .on-canvas .minimap { display: none; }
+  .pages .sb-head .sb-exit { flex: none; width: 28px; padding: 0; text-align: center; }
+  .pages .sb-head b { flex: 1; min-width: 0; }
+  /* Frame names read on any canvas colour. */
+  .viewport .cv-head .cv-name { color: rgba(var(--dot, var(--tk-fg, 255,255,255)), .8); }
+  .viewport .cv-head .cv-size { color: rgba(var(--dot, var(--tk-fg, 255,255,255)), .45); }
+  .af-pop { padding: 8px; width: 280px; }
+  .af-pop input { width: 100%; box-sizing: border-box; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; outline: 0; background: rgba(var(--tk-fg, 255,255,255), .07); box-shadow: inset 0 0 0 1px #0d99ff; color: var(--tk-hi, #fff); font: 500 12.5px var(--mono); }
+  .af-hint { margin: 6px 2px 0; color: rgba(var(--tk-fg, 255,255,255), .4); font-size: 11px; }
   /* Right-click menu and the shortcuts sheet. */
   .ctx-menu { position: fixed; z-index: 50; min-width: 220px; padding: 5px; border-radius: 10px; background: var(--tk-n262626, #262626); box-shadow: 0 0 0 1px rgba(var(--tk-fg, 255,255,255), .1), 0 12px 32px rgba(0,0,0,calc(.45 * var(--tk-sh, 1))); font: 500 12.5px system-ui, -apple-system, sans-serif; }
   .ctx-menu[hidden] { display: none; }
@@ -1059,14 +1120,15 @@ export function studioPage(appPath, copy = null) {
       </span>
     </div>
     <div class="body">
-      <div class="pages" hidden></div>
+      <div class="pages" hidden><div class="sb-top"><div class="sb-head"><button class="sb-exit" title="Leave the studio">←</button><b class="sb-name"></b></div><label class="sb-search"><input placeholder="Search screens" spellcheck="false" /><kbd>⌘K</kbd></label><div class="sb-lib"><h4>Library</h4><button data-p="gal-toggle" title="Every component, drawn live from your screens">Components</button><a href="/__ui-tweaks/system" title="Every token in your CSS">Tokens</a><button data-p="copy-toggle" title="Every text on every screen">Text</button><button data-p="ck-all-toggle" title="Check every screen">Check all</button></div></div><div class="pg-body"></div></div>
       <div class="pages vs-pages" hidden></div>
       <div class="explore" hidden></div>
       <div class="viewport">
         <div class="dots"></div>
         <div class="world"></div>
         <div class="cv-bar" hidden><b>Canvas</b><span class="cv-count"></span><button class="cv-concept primary" title="A screen for a feature your app doesn't have yet: describe it, Claude designs it in your app's look">New concept</button><button class="cv-refresh" title="Take a fresh picture of every screen">Refresh pictures</button><span class="cv-legend"><i class="code"></i>Your app<i class="lg-copy"></i>Copy (live, own branch)<i class="ex"></i>Exploration</span><span class="cv-hint">Double-click to work on a screen</span></div>
-        <aside class="cv-side" hidden></aside>
+        <aside class="cv-side" hidden><div class="sd-zoom"><button class="z-out" title="Zoom out (⌘−)">−</button><button class="z-val" title="Zoom options"></button><button class="z-in" title="Zoom in (⌘+)">+</button></div><div class="sd-body"></div></aside>
+        <div class="cv-tools" hidden><button data-t="select" class="on" title="Select (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg></button><button data-t="hand" title="Hand (H, or hold Space)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button><i></i><button data-t="frame" title="Add frame: a page of your app by its address (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></button><button data-t="concept" title="New concept: describe a screen, Claude designs it in your app's look"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></button><i></i><button data-t="help" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button></div>
         <div class="shield"></div>
       </div>
     </div>
@@ -1138,6 +1200,7 @@ export function studioPage(appPath, copy = null) {
 
   const $ = (s) => document.querySelector(s);
   const COPY = ${copyJson};
+  const PROJECT = ${JSON.stringify(String(project || "")).replace(/</g, "\\u003c")};
   // Inside its card on the project's canvas (Edit): just the screen, Interact/Inspect and the docked panel.
   const EMBED = !!COPY && new URLSearchParams(location.search).has("embed");
   if (EMBED) document.documentElement.classList.add("embed");
@@ -1244,6 +1307,8 @@ export function studioPage(appPath, copy = null) {
     dots.style.backgroundSize = step + "px " + step + "px";
     dots.style.backgroundPosition = cam.x + "px " + cam.y + "px";
     $(".zoom").textContent = Math.round(cam.z * 100) + "%";
+    const zv = $(".sd-zoom .z-val");
+    if (zv) zv.textContent = Math.round(cam.z * 100) + "%";
     view.cam = cam;
     saveView();
     drawMinimap();
@@ -1420,7 +1485,7 @@ export function studioPage(appPath, copy = null) {
     if (isFocus() && e.key === "ArrowRight") step(1);
     // (On the canvas, Delete removes a selected variation; screens are removed with 🗑 in the top bar.)
   });
-  addEventListener("keyup", (e) => { if (e.code === "Space") setHand(false); });
+
   // The app's frames forward pinch-zoom and Space to the canvas (the overlay calls these).
   window.__studio = {
     // Every state of a component (a states page Claude built): each state becomes a screen, in a row under the
@@ -1708,8 +1773,8 @@ export function studioPage(appPath, copy = null) {
     return cancelled ? null : out;
   };
   async function loadPages() {
-    if (!view.pages) return;
-    const box = $(".pages");
+    if (!view.pages && !isCanvas()) return;
+    const box = $(".pages .pg-body");
     let data = { routes: [], pending: [] }, asks = [];
     try {
       [data, { asks = [] }] = await Promise.all([fetch("/__ui-tweaks/routes").then((r) => r.json()), fetch("/__ui-tweaks/status", { cache: "no-store" }).then((r) => r.json())]);
@@ -1736,6 +1801,7 @@ export function studioPage(appPath, copy = null) {
       (data.routes.length === 1 && screens.length > 1 ? '<div class="pages-empty">One URL: this app switches screens without changing the path, so they\\'re listed under Screens.</div>' : "") +
       (data.routes.length ? '<div class="pg-list">' + data.routes.map((r) => '<button class="pg-route' + (have.has(r.path) ? " have" : "") + '" data-path="' + esc(r.path) + '"' + (r.params ? ' data-params="1" title="Has a parameter: click to give it a value"' : have.has(r.path) ? ' title="Already a screen: click to add another"' : "") + ">" + (data.pending.includes(r.path) ? "<i title='Has pending tweaks'></i>" : "") + '<span class="path">' + esc(r.path) + "</span>" + (have.has(r.path) ? '<span class="src tick">✓</span>' : "") + '<span class="src">' + (r.params ? "needs value" : esc(r.source)) + "</span></button>").join("") + "</div>" : '<div class="pages-empty">No routes found. If the app switches screens without URLs, use Find screens.</div>');
     // On the canvas a pick flies to the screen's card (double-click or Enter opens it); on a screen it switches screens.
+    sbFilter();
     for (const b of box.querySelectorAll("button[data-copy]")) {
       b.addEventListener("click", () => { if (!isCanvas()) setMode("canvas"); cvSelect(b.dataset.copy); cvFlyTo(itemById(b.dataset.copy)); loadPages(); });
       b.addEventListener("dblclick", () => cpOpen(itemById(b.dataset.copy)));
@@ -2778,7 +2844,7 @@ export function studioPage(appPath, copy = null) {
     cv.layer.hidden = !isCanvas();
     // On the canvas the toolbar keeps what works there, and the panel steps aside (it belongs to an open screen).
     const studioEl = document.querySelector(".studio");
-    if (studioEl.classList.contains("on-canvas") !== isCanvas()) { studioEl.classList.toggle("on-canvas", isCanvas()); measureChrome(); renderSide(); }
+    if (studioEl.classList.contains("on-canvas") !== isCanvas()) { studioEl.classList.toggle("on-canvas", isCanvas()); measureChrome(); renderSide(); loadPages(); $(".cv-tools").hidden = !isCanvas(); }
     $(".canvas-toggle").hidden = isCanvas();
     $(".dup").hidden = isCanvas() || !!COPY; // on the canvas each screen has its own Duplicate
     drawCvBar();
@@ -2854,6 +2920,15 @@ export function studioPage(appPath, copy = null) {
     const nc = cv.copies.length;
     bar.querySelector(".cv-count").textContent = canvas.artboards.length + " screens" + (nc ? " · " + nc + " cop" + (nc === 1 ? "y" : "ies") : "") + (n ? " · " + n + " variation" + (n === 1 ? "" : "s") : "") + (cv.queue.length ? " · picturing " + cv.queue.length + "…" : "");
   }
+  // The canvas area left of the panel (all of it with the panels hidden).
+  function openW() { return viewport.clientWidth - (viewport.classList.contains("side-open") ? 336 : 0); }
+  // Canvas colour: yours, kept with the view; empty follows the theme.
+  function paintCanvas() {
+    viewport.style.background = isCanvas() && view.cvBg ? view.cvBg : "";
+    if (!view.cvBg) return viewport.style.removeProperty("--dot");
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(view.cvBg.slice(i, i + 2), 16));
+    viewport.style.setProperty("--dot", (r * 299 + g * 587 + b * 114) / 1000 > 140 ? "0,0,0" : "255,255,255");
+  }
   function fitCanvas(tries = 0) {
     // Not laid out yet (the first frame of a page load): once it is.
     if (viewport.clientHeight < 240 || viewport.clientWidth < 240) { if (tries < 30) setTimeout(() => fitCanvas(tries + 1), 100); return; }
@@ -2861,11 +2936,10 @@ export function studioPage(appPath, copy = null) {
     if (!rects.length) return;
     const x = Math.min(...rects.map((r) => r.x)), y = Math.min(...rects.map((r) => r.y)) - 40;
     const w = Math.max(...rects.map((r) => r.x + r.w)) - x, h = Math.max(...rects.map((r) => r.y + r.h)) - y;
-    const z = Math.min(1, (viewport.clientWidth - 96) / w, (viewport.clientHeight - 120) / h);
-    // Clear of the canvas bar at the top.
-    cam = { z: Math.max(0.02, Math.min(z, (viewport.clientHeight - 150) / h)), x: 0, y: 0 };
-    cam.x = (viewport.clientWidth - w * cam.z) / 2 - x * cam.z;
-    cam.y = 76 - y * cam.z;
+    const z = Math.min(1, (openW() - 96) / w, (viewport.clientHeight - 140) / h);
+    cam = { z: Math.max(0.02, z), x: 0, y: 0 };
+    cam.x = (openW() - w * cam.z) / 2 - x * cam.z;
+    cam.y = 48 - y * cam.z;
     applyCam();
   }
 
@@ -2989,8 +3063,8 @@ export function studioPage(appPath, copy = null) {
   function cvFlyTo(it, live) {
     if (!it) return;
     const r = itemRect(it);
-    const z = live ? Math.min(1, (viewport.clientWidth - 120) / r.w, (viewport.clientHeight - 150) / r.h) : Math.max(cam.z, Math.min(0.6, (viewport.clientHeight - 200) / r.h));
-    cam = { z, x: (viewport.clientWidth - r.w * z) / 2 - r.x * z, y: live ? 96 - r.y * z : (viewport.clientHeight - r.h * z) / 2 - r.y * z };
+    const z = live ? Math.min(1, (openW() - 120) / r.w, (viewport.clientHeight - 150) / r.h) : Math.max(cam.z, Math.min(0.6, (viewport.clientHeight - 200) / r.h));
+    cam = { z, x: (openW() - r.w * z) / 2 - r.x * z, y: live ? 56 - r.y * z : (viewport.clientHeight - 80 - r.h * z) / 2 - r.y * z };
     applyCam();
   }
   function cpOpen(c) {
@@ -3202,13 +3276,15 @@ export function studioPage(appPath, copy = null) {
     return true;
   }
   function renderSide() {
-    const box = $(".cv-side");
+    const aside = $(".cv-side");
+    const box = aside.querySelector(".sd-body");
     const it = cv.sel ? itemById(cv.sel) : null;
     const kind = !it ? null : cv.copies.includes(it) ? "copy" : canvas.artboards.includes(it) ? "screen" : null;
-    const show = isCanvas() && !cv.editing && !!kind;
-    box.hidden = !show;
+    const show = isCanvas() && !cv.editing;
+    aside.hidden = !show;
     viewport.classList.toggle("side-open", show);
     if (!show) { side.key = null; return; }
+    if (!kind) return sideCanvas(box);
     const key = kind + ":" + it.id;
     if (side.key !== key) {
       side.key = key;
@@ -3292,6 +3368,140 @@ export function studioPage(appPath, copy = null) {
       list.append(row);
     });
   }
+  // Nothing selected: the canvas itself, like a design tool's page panel.
+  const CV_COLORS = ["", "#f5f5f5", "#ffffff", "#e8e4dc", "#1e1e1e", "#0a0a0a"];
+  function sideCanvas(box) {
+    if (side.key !== "canvas") {
+      side.key = "canvas";
+      box.innerHTML = '<div class="sd-sec"><div class="sd-head"><b class="sd-name"></b></div><div class="sd-meta"></div></div>' +
+        '<div class="sd-sec"><h5>Canvas</h5><div class="sd-colors"></div></div>' +
+        '<div class="sd-sec"><h5>Frames</h5><div class="sd-list"><button data-c="frame">Add frame…<kbd>A</kbd></button><button data-c="routes">Add all routes</button><button data-c="find">Find screens with Claude</button><button data-c="concept">New concept…</button><button data-c="refresh">Refresh pictures</button></div></div>' +
+        '<div class="sd-sec"><h5>Legend</h5><div class="sd-legend"><span><i class="code"></i>Your app, live</span><span><i class="lg-copy"></i>Copy on its own branch</span><span><i class="ex"></i>Exploration</span></div></div>' +
+        '<div class="sd-sec sd-grow"><div class="sd-hint">Click a frame to select it, double-click to open it, ⌥-drag to duplicate, right-click for more. ? lists the shortcuts.</div></div>';
+      box.querySelector(".sd-name").textContent = PROJECT || "Canvas";
+      const sw = box.querySelector(".sd-colors");
+      for (const c of CV_COLORS) {
+        const b = Object.assign(document.createElement("button"), { className: "sw" + (c ? "" : " auto"), title: c ? c : "Follows light or dark" });
+        if (c) b.style.background = c;
+        b.dataset.c = c;
+        b.addEventListener("click", () => { view.cvBg = c; saveView(); paintCanvas(); side.key = null; renderSide(); });
+        sw.append(b);
+      }
+      const pick = Object.assign(document.createElement("label"), { className: "sw pick", title: "Any colour" });
+      const input = Object.assign(document.createElement("input"), { type: "color", value: view.cvBg || "#1e1e1e" });
+      input.addEventListener("input", () => { view.cvBg = input.value; saveView(); paintCanvas(); });
+      input.addEventListener("change", () => { side.key = null; renderSide(); });
+      pick.append(input);
+      sw.append(pick);
+      for (const b of sw.querySelectorAll(".sw")) b.classList.toggle("on", b.classList.contains("pick") ? !!view.cvBg && !CV_COLORS.includes(view.cvBg) : (b.dataset.c || "") === (view.cvBg || ""));
+      for (const b of box.querySelectorAll("[data-c]")) if (b.closest(".sd-list")) b.addEventListener("click", () => {
+        const a = b.dataset.c;
+        if (a === "frame") addFramePop(b);
+        if (a === "routes" || a === "find") { const t = $(".pages .pg-body " + (a === "routes" ? ".pg-all" : ".pg-find")); if (t && !t.disabled) t.click(); else note(a === "routes" ? "Every route is already on the canvas." : "Claude is already finding screens."); }
+        if (a === "concept") openConceptForm(b);
+        if (a === "refresh") { queuePictures(true); note("Taking a fresh picture of every screen, one at a time…"); }
+      });
+    }
+    const n = cvVariants().length, nc = cv.copies.length;
+    box.querySelector(".sd-meta").textContent = canvas.artboards.length + " screens" + (nc ? " · " + nc + " cop" + (nc === 1 ? "y" : "ies") : "") + (n ? " · " + n + " variation" + (n === 1 ? "" : "s") : "") + (cv.queue.length ? " · picturing " + cv.queue.length + "…" : "");
+  }
+  // Add frame: a page of your app by its address, like /settings or /?screen=wallet.
+  function addFramePop(anchor) {
+    let pop = $(".af-pop");
+    if (!pop) {
+      pop = Object.assign(document.createElement("div"), { className: "af-pop ctx-menu" });
+      pop.innerHTML = '<input placeholder="/settings or /?screen=wallet" spellcheck="false" /><div class="af-hint">↵ to add · Esc to cancel</div>';
+      document.body.append(pop);
+      const input = pop.querySelector("input");
+      input.addEventListener("keydown", (e) => {
+        e.stopPropagation();
+        if (e.key === "Escape") pop.hidden = true;
+        if (e.key !== "Enter" || !input.value.trim()) return;
+        let url = input.value.trim().replace(/^https?:\\/\\/[^/]+/, "");
+        if (!url.startsWith("/")) url = "/" + url;
+        pop.hidden = true;
+        const a = addArtboard({ url, name: url === "/" ? "Home" : url.replace(/^\\/\\??/, "") });
+        if (!isCanvas()) setMode("canvas");
+        drawCanvas();
+        cvSelect(a.id);
+        cvFlyTo(a);
+        loadPages();
+      });
+    }
+    const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: innerWidth / 2 - 130, top: innerHeight / 2, bottom: innerHeight / 2 };
+    pop.hidden = false;
+    pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + "px";
+    pop.style.top = Math.max(8, Math.min(r.bottom + 6, innerHeight - pop.offsetHeight - 8)) + "px";
+    const input = pop.querySelector("input");
+    input.value = "";
+    input.focus();
+  }
+  addEventListener("pointerdown", (e) => { const p = $(".af-pop"); if (p && !p.hidden && !e.target.closest(".af-pop")) p.hidden = true; }, true);
+
+  // The tool bar at the bottom.
+  let toolHand = false;
+  function setTool(t) {
+    if (t === "select" || t === "hand") { toolHand = t === "hand"; setHand(toolHand); for (const b of document.querySelectorAll(".cv-tools [data-t]")) b.classList.toggle("on", b.dataset.t === t); }
+  }
+  for (const b of document.querySelectorAll(".cv-tools [data-t]")) b.addEventListener("click", () => {
+    const t = b.dataset.t;
+    if (t === "frame") return addFramePop(b);
+    if (t === "concept") return openConceptForm(b);
+    if (t === "help") return shortcuts();
+    setTool(t);
+  });
+  $(".sd-zoom .z-in").addEventListener("click", () => zoomAt(cam.z * 1.25, openW() / 2, viewport.clientHeight / 2));
+  $(".sd-zoom .z-out").addEventListener("click", () => zoomAt(cam.z / 1.25, openW() / 2, viewport.clientHeight / 2));
+  $(".sd-zoom .z-val").addEventListener("click", (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const it = cv.sel ? itemById(cv.sel) : null;
+    ctxMenu(r.left - 120, r.bottom + 4, [
+      { label: "Zoom in", key: "⌘+", run: () => zoomAt(cam.z * 1.25, openW() / 2, viewport.clientHeight / 2) },
+      { label: "Zoom out", key: "⌘−", run: () => zoomAt(cam.z / 1.25, openW() / 2, viewport.clientHeight / 2) },
+      "-",
+      { label: "Zoom to fit", key: "⇧1", run: () => fitCanvas() },
+      { label: "Zoom to selection", key: "⇧2", disabled: !it, run: () => cvFlyTo(it, true) },
+      { label: "Zoom to 50%", run: () => zoomAt(0.5, openW() / 2, viewport.clientHeight / 2) },
+      { label: "Zoom to 100%", key: "⇧0", run: () => zoomAt(1, openW() / 2, viewport.clientHeight / 2) },
+    ]);
+  });
+  // The left sidebar: leave, search, the library.
+  $(".sb-exit").addEventListener("click", () => $(".exit").click());
+  $(".sb-name").textContent = PROJECT || "Canvas";
+  function sbFilter() {
+    const q = ($(".sb-search input").value || "").trim().toLowerCase();
+    for (const b of document.querySelectorAll(".pages .pg-body .pg-route")) b.hidden = !!q && !b.textContent.toLowerCase().includes(q);
+  }
+  $(".sb-search input").addEventListener("input", sbFilter);
+  $(".sb-search input").addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") { e.target.value = ""; sbFilter(); e.target.blur(); }
+    if (e.key === "Enter") { const first = [...document.querySelectorAll(".pages .pg-body .pg-route")].find((b) => !b.hidden); if (first) first.click(); }
+  });
+  for (const b of document.querySelectorAll(".sb-lib [data-p]")) b.addEventListener("click", () => $("." + b.dataset.p).click());
+  addEventListener("keydown", (e) => {
+    if (!isCanvas() || cv.editing) return;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && (e.key === "k" || e.key === "K" || e.key === "f" || e.key === "F")) { e.preventDefault(); return $(".sb-search input").focus(); }
+    if (mod && e.key === "\\\\") { e.preventDefault(); document.querySelector(".studio").classList.toggle("panels-off"); viewport.classList.toggle("side-open", !document.querySelector(".studio").classList.contains("panels-off")); return; }
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.altKey || mod) return;
+    if (e.key === "v" || e.key === "V") setTool("select");
+    if (e.key === "h" || e.key === "H") setTool("hand");
+    if (e.key === "a" || e.key === "A") { e.preventDefault(); addFramePop(null); }
+    // F: the selected frame full screen (Esc comes back).
+    if ((e.key === "f" || e.key === "F") && cv.sel) {
+      const st = document.querySelector(".studio");
+      const on = !st.classList.contains("full");
+      st.classList.toggle("full", on);
+      viewport.classList.toggle("side-open", !on);
+      const it = itemById(cv.sel);
+      if (it && cv.copies.includes(it) && on && cv.live !== it.id) cpOpen(it); else if (it) cvFlyTo(it, true);
+    }
+    if (e.key === "Escape" && document.querySelector(".studio.full")) { document.querySelector(".studio").classList.remove("full"); viewport.classList.add("side-open"); }
+  });
+  addEventListener("keyup", (e) => { if (e.code === "Space") setHand(toolHand); });
+  paintCanvas();
+
   // ---------- right-click menus, as in a design tool ----------
   function ctxMenu(x, y, items) {
     let m = $(".ctx-menu");
@@ -4457,7 +4667,7 @@ export function createTweaksHandler({ root, getVersion, commit = false, copyOf =
           try { back = JSON.parse(await fs.readFile(path.join(tweaksDir(copyOf), "server.json"), "utf8")).url + "/__ui-tweaks/studio"; } catch {}
           copy = { name: c ? c.name : path.basename(root), branch: c ? c.branch : "", device: c ? c.device : null, back };
         }
-        return send(res, 200, studioPage(url.searchParams.get("path") || "/", copy), "text/html; charset=utf-8");
+        return send(res, 200, studioPage(url.searchParams.get("path") || "/", copy, path.basename(root)), "text/html; charset=utf-8");
       }
       if (req.method === "GET" && url.pathname === `${PREFIX}/overlay.js`) {
         // The icon set goes in where the overlay asks for it (one set for the panel and the studio).

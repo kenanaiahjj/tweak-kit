@@ -391,6 +391,23 @@
     return s && s.fileName ? `${relativePath(s.fileName)}:${s.lineNumber}` : null;
   }
 
+  // Elements drawn by the same JSX as this one: the other instances of this part of a component. Editing
+  // the component's code changes all of them, so the preview does too.
+  function twins(el) {
+    const fk = Object.keys(el).find((k) => k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$"));
+    const src = fk && sourceOf(el[fk]);
+    if (!src) return [];
+    const out = [];
+    for (const n of document.body.querySelectorAll(el.tagName)) {
+      if (n === el || isOwn(n)) continue;
+      const k = Object.keys(n).find((x) => x.startsWith("__reactFiber$") || x.startsWith("__reactInternalInstance$"));
+      if (k && sourceOf(n[k]) === src) out.push(n);
+    }
+    return out;
+  }
+  const twinShown = new Map(); // element -> the twins showing its changes
+  const twinBefore = new WeakMap(); // twin -> { prop: its own inline value }
+
   function reactInfo(el) {
     const fiberKey = Object.keys(el).find((k) => k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$"));
     if (!fiberKey) return null;
@@ -571,7 +588,7 @@
     const key = keyOf(el);
     if (!state.tweaks.has(key)) {
       // "Everywhere" picked before the first change carries over to it.
-      const reach = state.pendingReach === key ? "all" : undefined;
+      const reach = state.pendingReach === key || (cleanPanel && !(state.oneOnly && state.oneOnly.has(key))) ? "all" : undefined;
       state.tweaks.set(key, { key, el, at: here(), element: describe(el), changes: {}, text: null, note: "", batchId: null, reach });
     }
     return state.tweaks.get(key);
@@ -737,6 +754,17 @@
       return updateReachSheet();
     }
     if (el.style.getPropertyValue(prop) !== change.to || el.style.getPropertyPriority(prop) !== "important") el.style.setProperty(prop, change.to, "important");
+    const t = state.tweaks.get(elementKeys.get(el));
+    if (t && t.reach === "all") {
+      const set = twinShown.get(el) || new Set();
+      for (const n of twins(el)) {
+        const b = twinBefore.get(n) || {};
+        if (!(prop in b)) { b[prop] = n.style.getPropertyValue(prop); twinBefore.set(n, b); }
+        n.style.setProperty(prop, change.to, "important");
+        set.add(n);
+      }
+      twinShown.set(el, set);
+    }
   }
 
   function clearChange(el, key, change) {
@@ -747,6 +775,8 @@
 
   // Switches a tweak between this element and everywhere its rules apply, moving the preview over.
   function setReach(el, reach) {
+    state.oneOnly = state.oneOnly || new Set();
+    if (reach === "all") state.oneOnly.delete(keyOf(el)); else state.oneOnly.add(keyOf(el));
     if (!state.tweaks.has(keyOf(el))) {
       state.pendingReach = reach === "all" ? keyOf(el) : null;
       return render();
@@ -864,6 +894,12 @@
   function restoreProp(el, prop, change) {
     if (change && change.inlineBefore) el.style.setProperty(prop, change.inlineBefore);
     else el.style.removeProperty(prop);
+    for (const n of twinShown.get(el) || []) {
+      const b = twinBefore.get(n);
+      if (b && b[prop]) n.style.setProperty(prop, b[prop]);
+      else n.style.removeProperty(prop);
+      if (b) delete b[prop];
+    }
   }
 
   function cleanup(tweak) {
@@ -1987,7 +2023,7 @@
     .bar .tools-toggle.on { color: var(--text); }
     .panel.clean .scroll { display: flex; flex-direction: column; }
     .panel.clean .scroll > * { flex: none; }
-    .panel.clean .el-head > :not(.el-name) { display: none; }
+    .panel.clean .el-head > :not(.el-name, .linked) { display: none; }
     .panel.clean .el-head { padding-bottom: 4px; border-bottom: 0; }
     .panel.clean .el-name { font-size: 13px; font-weight: 600; text-transform: capitalize; }
     .panel.clean .adv { display: none; }
@@ -2003,6 +2039,19 @@
     .panel.clean .ask-box textarea { min-height: 34px; height: 34px; resize: none; }
     .panel.clean .ask-box textarea:focus { height: 64px; }
     .panel.clean [data-sec="size"] { order: 1; }
+    .panel.clean [data-sec="layout"] { order: 3; }
+    .panel.clean [data-sec="padding"] { order: 5; }
+    .panel.clean [data-sec="typography"] { order: 6; }
+    .panel.clean [data-sec="border"] { order: 8; }
+    .panel.clean [data-sec="appearance"] { order: 10; }
+    /* One line per colour: the swatch, the value, the token picker; no palette grid, no Solid/Gradient unless it is one. */
+    .panel.clean .swatch-row { display: none; }
+    .panel.clean .sec.addable h4 { color: var(--dim); }
+    .panel.clean .linked { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 6px 6px 6px 10px; border-radius: 8px; background: var(--bg2); font-size: 12px; color: var(--label); }
+    .panel.clean .linked.on { background: rgba(167,139,250,.14); color: var(--tk-cc4b5fd, #c4b5fd); }
+    .panel.clean .linked button { height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--hover); color: var(--text); font: 500 11.5px system-ui, -apple-system, sans-serif; cursor: pointer; }
+    .panel.clean .sec.addable .caret { visibility: hidden; }
+    .panel.clean .sec.addable { padding-bottom: 0; }
     .panel.clean [data-sec="position"] { order: 2; }
     .panel.clean [data-sec="auto"], .panel.clean [data-sec="grid"] { order: 3; }
     .panel.clean [data-sec="in"] { order: 4; }
@@ -2011,7 +2060,7 @@
     .panel.clean [data-sec="image"] { order: 7; }
     .panel.clean [data-sec="fill"] { order: 8; }
     .panel.clean [data-sec="shadow"] { order: 9; }
-    .panel.clean [data-sec="component"] { order: 10; }
+    .panel.clean [data-sec="component"] { order: 11; }
     .panel.clean .el-head { order: 0; }
     .panel.clean .clean-empty .hints { display: none; }
     .panel.clean .changes > :not(.unheard) { display: none; }
@@ -4211,6 +4260,89 @@
     }
   }
 
+  // ---------- the simple panel ----------
+  // Dessn's right panel: Size, Position (only when it isn't in the flow), Layout, Padding, Typography,
+  // Fill, Border & radius, Shadow, Appearance. Sections with nothing set fold to a header with ＋.
+  const SHADOWS = [["none", "None"], ["0 1px 2px rgba(0,0,0,.12)", "S"], ["0 4px 12px rgba(0,0,0,.16)", "M"], ["0 12px 32px rgba(0,0,0,.22)", "L"]];
+  function addable(title, add, hint) {
+    const sec = section(title);
+    sec.classList.add("addable");
+    return sectionAction(sec, "＋", hint, add);
+  }
+  function cleanSections(el, cs, scroll) {
+    scroll.append(section("Size", grid("size-row", sizeControl(el, "width", "Width"), sizeControl(el, "height", "Height"))));
+    if (cs.position !== "static") scroll.append(positionSection(el));
+
+    const isFlex = cs.display.includes("flex"), isGrid = cs.display.includes("grid");
+    if (isFlex) {
+      const row = cs.flexDirection.startsWith("row");
+      const side = document.createElement("div");
+      side.className = "align-side";
+      side.append(segmented(el, "flex-direction", [["row", "→"], ["column", "↓"]]), numberField(el, row ? "column-gap" : "row-gap", "Gap", { min: 0 }));
+      const r = document.createElement("div");
+      r.className = "align-row row";
+      r.append(alignPad(el), side);
+      scroll.append(sectionAction(section("Layout", r), "−", "Back to normal flow (⇧A)", () => toggleAutoLayout(el)));
+    } else if (isGrid) {
+      scroll.append(section("Layout", grid("grid2", numberField(el, "row-gap", "↕", { min: 0 }), numberField(el, "column-gap", "↔", { min: 0 }))));
+    } else if (kids(el).some((c) => c.getClientRects().length > 0) && !/^(inline|contents)$/.test(cs.display)) {
+      scroll.append(addable("Layout", () => toggleAutoLayout(el), "Auto layout: the children in a row or column with a gap (⇧A)"));
+    }
+
+    const pad = GROUPS.padding.map((p) => parseFloat(cs.getPropertyValue(p)) || 0);
+    if (pad.some(Boolean) || !/^inline$/.test(cs.display)) {
+      // Horizontal and vertical, like a design tool; ⊞ for each side.
+      const pairs = state.expanded?.padding || pad[0] !== pad[2] || pad[1] !== pad[3];
+      scroll.append(section("Padding", pairs
+        ? grid("grid4", ...GROUPS.padding.map((p, i) => numberField(el, p, "TRBL"[i], { min: 0 })))
+        : grid("grid2", axisField(el, ["padding-left", "padding-right"], "↔"), axisField(el, ["padding-top", "padding-bottom"], "↕"))));
+    }
+
+    if ((el.innerText || "").trim()) {
+      scroll.append(section("Typography",
+        grid("grid2", numberField(el, "font-size", "Size", { min: 1 }), selectField(el, "font-weight", "Weight", ["300", "400", "500", "600", "700", "800"])),
+        grid("grid2 row", numberField(el, "line-height", "Line", { step: 0.05, min: 0 }), numberField(el, "letter-spacing", "Letter", { step: 0.1 })),
+        colorField(el, "color"),
+        segmented(el, "text-align", [["left", "Left"], ["center", "Center"], ["right", "Right"]]),
+      ));
+    }
+    const image = imageSection(el);
+    if (image) scroll.append(image);
+
+    // A solid fill is one colour line; a gradient keeps its controls (and the way back to solid).
+    const fills = fillControls(el);
+    const solid = fills[1] && fills[1].querySelector(".on") && fills[1].querySelector(".on").textContent === "Solid";
+    scroll.append(section("Fill", ...(solid ? fills.slice(2) : fills.slice(1))));
+
+    const bw = parseFloat(cs.borderTopWidth) || 0, radius = parseFloat(cs.borderTopLeftRadius) || 0;
+    if (bw || radius) {
+      scroll.append(section("Border & radius",
+        linkedGroup(el, "border-radius", ["↖", "↗", "↘", "↙"], "◜"),
+        grid("grid2 row", numberField(el, "border-top-width", "W", { min: 0 }), colorField(el, "border-top-color")),
+      ));
+    } else scroll.append(addable("Border & radius", () => { setStyle(el, "border-radius", "8px"); renderPanel(); }, "Round the corners (and set a border)"));
+
+    const sh = computed(el, "box-shadow");
+    if (sh && sh !== "none") scroll.append(section("Shadow", segmented(el, "box-shadow", SHADOWS)));
+    else scroll.append(addable("Shadow", () => { setStyle(el, "box-shadow", SHADOWS[2][0]); renderPanel(); }, "Add a drop shadow"));
+
+    scroll.append(section("Appearance", numberField(el, "opacity", "Opacity", { step: 0.05, min: 0 })));
+  }
+  // One field for two sides (left and right, or top and bottom).
+  function axisField(el, props, label) {
+    const field = numberField(el, props[0], label, { min: 0 });
+    const input = field.querySelector("input");
+    const both = (quiet) => props.forEach((p) => setStyle(el, p, normalizeLength(input.value, p), quiet));
+    input.addEventListener("change", (e) => { e.stopImmediatePropagation(); both(); }, true);
+    const lab = field.querySelector("label");
+    if (lab) lab.addEventListener("pointerdown", () => {
+      const watch = () => both(true);
+      lab.addEventListener("pointermove", watch);
+      lab.addEventListener("pointerup", () => lab.removeEventListener("pointermove", watch), { once: true });
+    });
+    return field;
+  }
+
   function positionSection(el) {
     const pos = computed(el, "position");
     const seg = document.createElement("div");
@@ -5771,6 +5903,23 @@
       toPaper.addEventListener("click", (e) => sendToPaper(el, { states: e.shiftKey }));
       arrange.append(toPaper);
       head.append(name, meta, crumbs, arrange, styleTools, layersTree(el));
+      if (cleanPanel) {
+        // Connected, as in code: an edit goes to the component (or the shared style), so every instance changes.
+        const key = keyOf(el), tw = twins(el).length;
+        let shared = reachCount(el) || 0;
+        try { if (info.classes[0]) shared = Math.max(shared, [...document.querySelectorAll("." + CSS.escape(info.classes[0]))].filter((n) => !isOwn(n)).length); } catch {}
+        const all = state.tweaks.has(key) ? state.tweaks.get(key).reach === "all" : !(state.oneOnly && state.oneOnly.has(key));
+        const n = Math.max(tw + 1, shared);
+        if (n > 1 || comp) {
+          const row = Object.assign(document.createElement("div"), { className: "linked" + (all ? " on" : "") });
+          const label = Object.assign(document.createElement("span"), { textContent: all ? (n > 1 ? `◇ Edits all ${n} on this screen` : `◇ Edits ${comp ? comp.name : "the shared style"}`) : "Only this one" });
+          label.title = all ? "Your edits go into the component's code (or the style it shares), so every place it's used changes, here and on every screen" : "An override just for this element";
+          const flip = Object.assign(document.createElement("button"), { textContent: all ? "Just this one" : n > 1 ? `All ${n}` : "The component" });
+          flip.addEventListener("click", () => setReach(el, all ? "one" : "all"));
+          row.append(label, flip);
+          head.append(row);
+        }
+      }
       const states = document.createElement("div");
       states.className = "seg";
       states.classList.add("states");
@@ -5801,6 +5950,8 @@
         scroll.append(warn);
       }
 
+      if (cleanPanel) cleanSections(el, cs, scroll);
+      else {
       const isFlex = cs.display.includes("flex");
       const isGrid = cs.display.includes("grid");
       if (isFlex || isGrid) {
@@ -5943,6 +6094,7 @@
       const applyTo = section("Apply to", reach, reachNote, scope, note);
       applyTo.classList.add("adv");
       scroll.append(applyTo);
+      }
     }
 
     const changes = document.createElement("div");
@@ -6343,7 +6495,7 @@
         if (!sameValue(got, c.expected)) bad.push({ ...c, el, got });
       }
       if (!bad.length) return;
-      if (attempt < 3) return verifyApplied(bad, attempt + 1); // a transition may still be running
+      if (attempt < 6) return verifyApplied(bad, attempt + 1); // a transition, or a big stylesheet still reloading
       for (const b of bad) {
         state.verifyIssues = state.verifyIssues.filter((i) => !(i.selector === b.selector && i.prop === b.prop));
         state.verifyIssues.push({ selector: b.selector, label: b.label, prop: b.prop, expected: b.expected, got: b.got, at: here(), el: b.el });

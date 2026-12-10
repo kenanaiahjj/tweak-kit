@@ -38,6 +38,8 @@ async function withPage(fn) {
       await new Promise((r) => setTimeout(r, 100));
     }
     const page = await browser.newPage({ viewport: { width: 400, height: 800 } });
+    // These check the full panel (All tools); the simple one is the default.
+    await page.addInitScript(() => localStorage.setItem("ui-tweaks:all-tools", "1"));
     await page.goto(`http://localhost:${port}/`);
     await page.waitForFunction(() => !!window.__uiTweaks);
     await fn(page, root);

@@ -954,6 +954,25 @@ export function studioPage(appPath, copy = null, project = "") {
   .af-pop { padding: 8px; width: 280px; }
   .af-pop input { width: 100%; box-sizing: border-box; height: 30px; padding: 0 8px; border: 0; border-radius: 6px; outline: 0; background: rgba(var(--tk-fg, 255,255,255), .07); box-shadow: inset 0 0 0 1px #0d99ff; color: var(--tk-hi, #fff); font: 500 12.5px var(--mono); }
   .af-hint { margin: 6px 2px 0; color: rgba(var(--tk-fg, 255,255,255), .4); font-size: 11px; }
+  /* On the board: sections (behind the frames), text (above), your arrows. */
+  .cv-sections, .cv-texts { position: absolute; left: 0; top: 0; }
+  .cv-texts { z-index: 3; }
+  .cv-sec { position: absolute; --sec: rgba(var(--dot, var(--tk-fg, 255,255,255)), .05); background: var(--sec); border-radius: calc(12px * var(--iz)); box-shadow: inset 0 0 0 calc(1px * var(--iz)) rgba(var(--dot, var(--tk-fg, 255,255,255)), .1); }
+  .cv-sec.selected { box-shadow: inset 0 0 0 calc(2px * var(--iz)) #0d99ff; }
+  .cv-sec-name { position: absolute; left: 0; bottom: 100%; margin-bottom: calc(6px * var(--iz)); padding: calc(2px * var(--iz)) calc(8px * var(--iz)); border-radius: calc(6px * var(--iz)); background: rgba(var(--dot, var(--tk-fg, 255,255,255)), .1); color: rgba(var(--dot, var(--tk-fg, 255,255,255)), .85); font: 600 calc(12px * var(--iz))/1.5 system-ui, -apple-system, sans-serif; white-space: nowrap; cursor: default; outline: none; }
+  .cv-sec.selected .cv-sec-name { background: #0d99ff; color: #fff; }
+  .cv-sec-size { position: absolute; right: 0; bottom: 0; width: calc(16px * var(--iz)); height: calc(16px * var(--iz)); cursor: nwse-resize; }
+  .cv-sec.selected .cv-sec-size { background: linear-gradient(135deg, transparent 50%, #0d99ff 50%); border-bottom-right-radius: calc(12px * var(--iz)); }
+  .cv-text { position: absolute; min-width: 40px; color: rgba(var(--dot, var(--tk-fg, 255,255,255)), .9); font: 600 32px/1.2 system-ui, -apple-system, sans-serif; white-space: pre; cursor: default; outline: none; padding: 2px 4px; border-radius: 4px; }
+  .cv-text.selected { box-shadow: 0 0 0 calc(1.5px * var(--iz)) #0d99ff; }
+  .cv-text[contenteditable="plaintext-only"], .cv-sec-name[contenteditable="plaintext-only"] { cursor: text; user-select: text; -webkit-user-select: text; }
+  .cv-user .hit { stroke: transparent; pointer-events: stroke; cursor: pointer; }
+  .cv-user .ua { stroke: rgba(var(--dot, var(--tk-fg, 255,255,255)), .7); pointer-events: none; }
+  .cv-user .ua.on { stroke: #0d99ff; }
+  #cv-head-u path { fill: rgba(var(--dot, var(--tk-fg, 255,255,255)), .7); }
+  .viewport[data-tool="text"] { cursor: text; }
+  .viewport[data-tool="section"], .viewport[data-tool="arrow"] { cursor: crosshair; }
+  .viewport[data-tool="text"] .cv-card, .viewport[data-tool="section"] .cv-card, .viewport[data-tool="arrow"] .cv-card { cursor: inherit; }
   /* Right-click menu and the shortcuts sheet. */
   .ctx-menu { position: fixed; z-index: 50; min-width: 220px; padding: 5px; border-radius: 10px; background: var(--tk-n262626, #262626); box-shadow: 0 0 0 1px rgba(var(--tk-fg, 255,255,255), .1), 0 12px 32px rgba(0,0,0,calc(.45 * var(--tk-sh, 1))); font: 500 12.5px system-ui, -apple-system, sans-serif; }
   .ctx-menu[hidden] { display: none; }
@@ -1128,7 +1147,7 @@ export function studioPage(appPath, copy = null, project = "") {
         <div class="world"></div>
         <div class="cv-bar" hidden><b>Canvas</b><span class="cv-count"></span><button class="cv-concept primary" title="A screen for a feature your app doesn't have yet: describe it, Claude designs it in your app's look">New concept</button><button class="cv-refresh" title="Take a fresh picture of every screen">Refresh pictures</button><span class="cv-legend"><i class="code"></i>Your app<i class="lg-copy"></i>Copy (live, own branch)<i class="ex"></i>Exploration</span><span class="cv-hint">Double-click to work on a screen</span></div>
         <aside class="cv-side" hidden><div class="sd-zoom"><button class="z-out" title="Zoom out (⌘−)">−</button><button class="z-val" title="Zoom options"></button><button class="z-in" title="Zoom in (⌘+)">+</button></div><div class="sd-body"></div></aside>
-        <div class="cv-tools" hidden><button data-t="select" class="on" title="Select (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg></button><button data-t="hand" title="Hand (H, or hold Space)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button><i></i><button data-t="frame" title="Add frame: a page of your app by its address (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></button><button data-t="concept" title="New concept: describe a screen, Claude designs it in your app's look"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></button><i></i><button data-t="help" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button></div>
+        <div class="cv-tools" hidden><button data-t="select" class="on" title="Select (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg></button><button data-t="hand" title="Hand (H, or hold Space)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button><button data-t="text" title="Text (T)"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button><button data-t="section" title="Section (⇧S): a labelled area to group frames"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 3h6"/></svg></button><button data-t="arrow" title="Arrow (⇧L): drag from one frame to another"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg></button><i></i><button data-t="frame" title="Add frame: a page of your app by its address (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></button><button data-t="concept" title="New concept: describe a screen, Claude designs it in your app's look"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></button><i></i><button data-t="help" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button></div>
         <div class="shield"></div>
       </div>
     </div>
@@ -2677,6 +2696,7 @@ export function studioPage(appPath, copy = null, project = "") {
 
   // ---------- cards ----------
   function cvSelect(id) {
+    if (id && cv.note) noteSelect(null);
     cv.sel = id;
     for (const [cid, c] of cv.cards) c.el.classList.toggle("selected", cid === id);
     renderSide();
@@ -2838,10 +2858,11 @@ export function studioPage(appPath, copy = null, project = "") {
     if (!cv.layer) {
       cv.layer = document.createElement("div");
       cv.layer.className = "cv-layer";
-      cv.layer.innerHTML = '<svg class="cv-links" width="1" height="1"><defs><marker id="cv-head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z"/></marker></defs><g class="cv-flow"></g><g class="cv-branch"></g></svg>';
+      cv.layer.innerHTML = '<svg class="cv-links" width="1" height="1"><defs><marker id="cv-head" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z"/></marker></defs><g class="cv-flow"></g><g class="cv-branch"></g><g class="cv-user"></g></svg>';
       world.prepend(cv.layer);
     }
     cv.layer.hidden = !isCanvas();
+    if (cv.secEl) cv.secEl.hidden = cv.textEl.hidden = !isCanvas();
     // On the canvas the toolbar keeps what works there, and the panel steps aside (it belongs to an open screen).
     const studioEl = document.querySelector(".studio");
     if (studioEl.classList.contains("on-canvas") !== isCanvas()) { studioEl.classList.toggle("on-canvas", isCanvas()); measureChrome(); renderSide(); loadPages(); $(".cv-tools").hidden = !isCanvas(); }
@@ -2857,6 +2878,7 @@ export function studioPage(appPath, copy = null, project = "") {
     for (const [kind, it] of items) fillCard(cv.cards.get(it.id) || makeCard(kind, it), it);
     cvSelect(cv.sel);
     cpLive(cv.live && cv.copies.some((c) => c.id === cv.live && c.status === "ready") ? cv.live : null);
+    drawNotes();
     drawLinks();
     if (canvas.artboards.some((a) => !a.snap)) queuePictures(false);
     if (cvPending().length) { clearTimeout(cv.timer); cv.timer = setTimeout(pollCanvas, 1500); }
@@ -2905,6 +2927,19 @@ export function studioPage(appPath, copy = null, project = "") {
       const [d] = curve(itemRect(f), { x: v.x, y: v.y, w: v.w || itemRect(v).w, h: v.h || itemRect(v).h });
       branch += '<path class="cv-reach" d="' + d + '" stroke-width="' + sw + '" stroke-dasharray="' + 6 / z + " " + 5 / z + '" marker-end="url(#cv-head)"/>';
     }
+    // Your arrows (⇧L): frame to frame, selectable, kept in canvas.json.
+    let user = "";
+    for (const a of cvArrows()) {
+      const f = itemById(a.from), t = itemById(a.to);
+      if (!f || !t) continue;
+      const [d] = curve(itemRect(f), itemRect(t));
+      user += '<path class="hit" data-id="' + esc(a.id) + '" d="' + d + '" stroke-width="' + 14 / z + '"/><path class="ua' + (cv.note === a.id ? " on" : "") + '" d="' + d + '" stroke-width="' + 2 / z + '" marker-end="url(#cv-head-u)"/>';
+    }
+    cv.layer.querySelector(".cv-user").innerHTML = user;
+    if (!cv.layer.querySelector("#cv-head-u")) cv.layer.querySelector("defs").insertAdjacentHTML("beforeend", '<marker id="cv-head-u" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L8 4L0 8z"/></marker>');
+    const mu = cv.layer.querySelector("#cv-head-u");
+    mu.setAttribute("markerWidth", 11 / z);
+    mu.setAttribute("markerHeight", 11 / z);
     cv.layer.querySelector(".cv-branch").innerHTML = branch;
     cv.layer.querySelector(".cv-flow").innerHTML = flow;
     const m = cv.layer.querySelector("#cv-head");
@@ -3438,11 +3473,248 @@ export function studioPage(appPath, copy = null, project = "") {
   }
   addEventListener("pointerdown", (e) => { const p = $(".af-pop"); if (p && !p.hidden && !e.target.closest(".af-pop")) p.hidden = true; }, true);
 
-  // The tool bar at the bottom.
-  let toolHand = false;
-  function setTool(t) {
-    if (t === "select" || t === "hand") { toolHand = t === "hand"; setHand(toolHand); for (const b of document.querySelectorAll(".cv-tools [data-t]")) b.classList.toggle("on", b.dataset.t === t); }
+  // ---------- on the board: text, sections and arrows (Dessn's T, ⇧S, ⇧L) ----------
+  const cvNotes = () => (canvas.notes = canvas.notes || []);
+  const cvArrows = () => (canvas.arrows = canvas.arrows || []);
+  const noteId = () => "n" + Math.random().toString(36).slice(2, 9);
+  const snap8 = (v) => Math.round(v / 8) * 8;
+  function toWorld(e) { const r = viewport.getBoundingClientRect(); return { x: (e.clientX - r.left - cam.x) / cam.z, y: (e.clientY - r.top - cam.y) / cam.z }; }
+  function frameAt(e) {
+    for (const [id, card] of cv.cards) { const r = card.el.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return id; }
+    return null;
   }
+  function noteSelect(id) {
+    cv.note = id;
+    if (id && cv.sel) { cv.sel = null; for (const [, c] of cv.cards) c.el.classList.remove("selected"); renderSide(); }
+    for (const el of document.querySelectorAll(".cv-sec, .cv-text")) el.classList.toggle("selected", el.dataset.id === id);
+    drawLinks();
+  }
+  // What's inside a section moves with it.
+  function framesIn(n) {
+    return [...canvas.artboards, ...cvVariants(), ...cv.copies].filter((it) => { const r = itemRect(it); return r.x >= n.x && r.y >= n.y && r.x + r.w <= n.x + n.w && r.y + r.h <= n.y + n.h; });
+  }
+  function drawNotes() {
+    if (!cv.secEl) {
+      cv.secEl = Object.assign(document.createElement("div"), { className: "cv-sections" });
+      cv.textEl = Object.assign(document.createElement("div"), { className: "cv-texts" });
+      world.prepend(cv.secEl);
+      world.append(cv.textEl);
+    }
+    const ids = new Set(cvNotes().map((n) => n.id));
+    for (const el of [...cv.secEl.children, ...cv.textEl.children]) if (!ids.has(el.dataset.id)) el.remove();
+    for (const n of cvNotes()) {
+      const box = n.kind === "section" ? cv.secEl : cv.textEl;
+      let el = box.querySelector('[data-id="' + n.id + '"]');
+      if (!el) el = makeNote(n, box);
+      if (el.contains(document.activeElement) && document.activeElement.isContentEditable) continue; // being typed in
+      Object.assign(el.style, { left: n.x + "px", top: n.y + "px" });
+      if (n.kind === "section") {
+        Object.assign(el.style, { width: n.w + "px", height: n.h + "px" });
+        el.querySelector(".cv-sec-name").textContent = n.name || "Section";
+        if (n.color) el.style.setProperty("--sec", n.color);
+      } else {
+        el.textContent = n.text || "";
+        el.style.fontSize = (n.size || 32) + "px";
+      }
+      el.classList.toggle("selected", cv.note === n.id);
+    }
+  }
+  function makeNote(n, box) {
+    const el = document.createElement("div");
+    el.dataset.id = n.id;
+    if (n.kind === "section") {
+      el.className = "cv-sec";
+      el.innerHTML = '<div class="cv-sec-name"></div><div class="cv-sec-size"></div>';
+    } else el.className = "cv-text";
+    box.append(el);
+    // Drag to move (a section takes what's inside along); double-click to type.
+    el.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || cvTool !== "select" || hand || (e.target.isContentEditable)) return;
+      e.stopPropagation();
+      const cur = cvNotes().find((x) => x.id === n.id);
+      if (!cur) return;
+      noteSelect(n.id);
+      const sizing = e.target.classList.contains("cv-sec-size");
+      const start = { x: e.clientX, y: e.clientY, nx: cur.x, ny: cur.y, w: cur.w, h: cur.h };
+      const inside = cur.kind === "section" && !sizing ? framesIn(cur).map((it) => [it, it.x, it.y]) : [];
+      try { el.setPointerCapture(e.pointerId); } catch {}
+      let moved = false;
+      const move = (ev) => {
+        const dx = (ev.clientX - start.x) / cam.z, dy = (ev.clientY - start.y) / cam.z;
+        if (!moved && Math.hypot(dx, dy) * cam.z < 3) return;
+        moved = true;
+        if (sizing) { cur.w = Math.max(120, snap8(start.w + dx)); cur.h = Math.max(80, snap8(start.h + dy)); }
+        else {
+          cur.x = snap8(start.nx + dx); cur.y = snap8(start.ny + dy);
+          for (const [it, ix, iy] of inside) {
+            it.x = ix + cur.x - start.nx; it.y = iy + cur.y - start.ny;
+            const card = cv.cards.get(it.id);
+            if (card) Object.assign(card.el.style, { left: it.x + "px", top: it.y + "px" });
+          }
+        }
+        drawNotes();
+        drawLinks();
+      };
+      const up = () => {
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", up);
+        if (!moved) return;
+        save();
+        for (const [it] of inside) if (cv.copies.includes(it)) cpCall("PATCH", "/__ui-tweaks/copies/" + it.id, { x: it.x, y: it.y }).catch(() => {});
+      };
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", up);
+    });
+    el.addEventListener("dblclick", (e) => { e.stopPropagation(); editNote(n.id); });
+    return el;
+  }
+  // Type into a text, or rename a section; empty text goes away.
+  function editNote(id) {
+    const n = cvNotes().find((x) => x.id === id);
+    const el = document.querySelector('[data-id="' + id + '"]');
+    if (!n || !el) return;
+    const target = n.kind === "section" ? el.querySelector(".cv-sec-name") : el;
+    target.contentEditable = "plaintext-only";
+    target.focus();
+    getSelection().selectAllChildren(target);
+    const done = () => {
+      target.contentEditable = "false";
+      target.removeEventListener("blur", done);
+      const text = target.textContent.trim();
+      if (n.kind === "section") n.name = text || "Section";
+      else if (!text) { canvas.notes = cvNotes().filter((x) => x.id !== id); cv.note = null; }
+      else n.text = target.innerText.replace(/\\n+$/, "");
+      save();
+      drawNotes();
+    };
+    target.addEventListener("blur", done);
+    target.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Escape" || (e.key === "Enter" && (n.kind === "section" || e.metaKey || e.ctrlKey))) { e.preventDefault(); target.blur(); }
+    });
+  }
+  function removeNote(id) {
+    const n = cvNotes().find((x) => x.id === id), a = cvArrows().find((x) => x.id === id);
+    if (n) canvas.notes = cvNotes().filter((x) => x.id !== id);
+    if (a) canvas.arrows = cvArrows().filter((x) => x.id !== id);
+    cv.note = null;
+    save();
+    drawNotes();
+    drawLinks();
+    note((n ? (n.kind === "section" ? "Section" : "Text") : "Arrow") + " deleted.", { label: "Undo", run: () => { if (n) cvNotes().push(n); if (a) cvArrows().push(a); save(); drawNotes(); drawLinks(); } });
+  }
+  // Delete a screen: kept in Recently deleted for 30 days (right-click the canvas).
+  const DAY = 864e5;
+  function removeScreen(id) {
+    const a = canvas.artboards.find((x) => x.id === id);
+    if (!a) return;
+    canvas.artboards = canvas.artboards.filter((x) => x.id !== id);
+    canvas.deleted = [...(canvas.deleted || []).filter((d) => Date.now() - d.deletedAt < 30 * DAY), { ...a, deletedAt: Date.now() }];
+    cvSelect(null);
+    save();
+    drawCanvas();
+    loadPages();
+    note("Deleted “" + (a.name || a.url) + "”. It’s in Recently deleted for 30 days.", { label: "Undo", run: () => restoreScreen(id) });
+  }
+  function restoreScreen(id) {
+    const d = (canvas.deleted || []).find((x) => x.id === id);
+    if (!d) return;
+    canvas.deleted = canvas.deleted.filter((x) => x.id !== id);
+    const { deletedAt, ...a } = d;
+    canvas.artboards.push(a);
+    save();
+    drawCanvas();
+    loadPages();
+    cvSelect(a.id);
+    cvFlyTo(a);
+  }
+  function recentlyDeleted(x, y) {
+    const list = (canvas.deleted || []).filter((d) => Date.now() - d.deletedAt < 30 * DAY).sort((p, q) => q.deletedAt - p.deletedAt);
+    ctxMenu(x, y, list.length ? list.slice(0, 15).map((d) => ({ label: "Restore “" + (d.name || d.url) + "”", key: ago(d.deletedAt), run: () => restoreScreen(d.id) })) : [{ label: "Nothing deleted in the last 30 days", disabled: true, run: () => {} }]);
+  }
+  addEventListener("keydown", (e) => {
+    if (!isCanvas() || cv.editing || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    if (e.key !== "Backspace" && e.key !== "Delete") return;
+    if (cv.note) { e.preventDefault(); return removeNote(cv.note); }
+    if (cv.sel && canvas.artboards.some((a) => a.id === cv.sel)) { e.preventDefault(); return removeScreen(cv.sel); }
+  });
+
+  // The tool bar at the bottom.
+  let toolHand = false, cvTool = "select";
+  function setTool(t) {
+    cvTool = t;
+    toolHand = t === "hand";
+    setHand(toolHand);
+    viewport.dataset.tool = t;
+    for (const b of document.querySelectorAll(".cv-tools [data-t]")) b.classList.toggle("on", b.dataset.t === t);
+  }
+  // Text, Section and Arrow act on the next press on the canvas, then it's back to Select.
+  viewport.addEventListener("pointerdown", (e) => {
+    if (!isCanvas() || e.button !== 0) return;
+    // An arrow: select it (it's drawn under the frames' events).
+    const hit = e.target.closest && e.target.closest(".cv-user .hit");
+    if (hit && cvTool === "select") { e.stopPropagation(); return noteSelect(hit.dataset.id); }
+    if (!/^(text|section|arrow)$/.test(cvTool)) {
+      if (cv.note && !e.target.closest(".cv-sec, .cv-text")) noteSelect(null);
+      return;
+    }
+    e.stopPropagation();
+    e.preventDefault();
+    const p = toWorld(e);
+    if (cvTool === "text") {
+      const n = { id: noteId(), kind: "text", x: snap8(p.x), y: snap8(p.y - 20), text: "" };
+      cvNotes().push(n);
+      setTool("select");
+      drawNotes();
+      noteSelect(n.id);
+      return setTimeout(() => editNote(n.id));
+    }
+    if (cvTool === "section") {
+      const n = { id: noteId(), kind: "section", name: "Section", x: snap8(p.x), y: snap8(p.y), w: 0, h: 0 };
+      cvNotes().push(n);
+      drawNotes();
+      try { viewport.setPointerCapture(e.pointerId); } catch {}
+      const move = (ev) => { const q = toWorld(ev); n.x = snap8(Math.min(p.x, q.x)); n.y = snap8(Math.min(p.y, q.y)); n.w = snap8(Math.abs(q.x - p.x)); n.h = snap8(Math.abs(q.y - p.y)); drawNotes(); };
+      const up = () => {
+        viewport.removeEventListener("pointermove", move);
+        viewport.removeEventListener("pointerup", up);
+        if (n.w < 40 || n.h < 40) Object.assign(n, { w: 960, h: 640 }); // a click: a starting size
+        setTool("select");
+        save();
+        drawNotes();
+        noteSelect(n.id);
+      };
+      viewport.addEventListener("pointermove", move);
+      viewport.addEventListener("pointerup", up);
+      return;
+    }
+    // Arrow: from one frame to another.
+    const from = frameAt(e);
+    if (!from) { note("Drag from one frame to another."); return; }
+    const g = cv.layer.querySelector(".cv-user");
+    const ghost = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    ghost.setAttribute("class", "ua on");
+    ghost.setAttribute("stroke-width", 2 / cam.z);
+    g.append(ghost);
+    const r = itemRect(itemById(from));
+    try { viewport.setPointerCapture(e.pointerId); } catch {}
+    const move = (ev) => { const q = toWorld(ev); ghost.setAttribute("d", "M" + (r.x + r.w) + " " + (r.y + Math.min(r.h / 2, 160)) + " L" + q.x + " " + q.y); };
+    const up = (ev) => {
+      viewport.removeEventListener("pointermove", move);
+      viewport.removeEventListener("pointerup", up);
+      ghost.remove();
+      setTool("select");
+      const to = frameAt(ev);
+      if (!to || to === from) return note("Let go over another frame to connect them.");
+      const a = { id: noteId(), from, to };
+      cvArrows().push(a);
+      save();
+      drawLinks();
+      noteSelect(a.id);
+    };
+    viewport.addEventListener("pointermove", move);
+    viewport.addEventListener("pointerup", up);
+  }, true);
   for (const b of document.querySelectorAll(".cv-tools [data-t]")) b.addEventListener("click", () => {
     const t = b.dataset.t;
     if (t === "frame") return addFramePop(b);
@@ -3486,6 +3758,10 @@ export function studioPage(appPath, copy = null, project = "") {
     if (mod && e.key === "\\\\") { e.preventDefault(); document.querySelector(".studio").classList.toggle("panels-off"); viewport.classList.toggle("side-open", !document.querySelector(".studio").classList.contains("panels-off")); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.altKey || mod) return;
     if (e.key === "v" || e.key === "V") setTool("select");
+    if ((e.key === "t" || e.key === "T") && !e.shiftKey) setTool("text");
+    if (e.shiftKey && e.code === "KeyS") { e.preventDefault(); setTool("section"); }
+    if (e.shiftKey && e.code === "KeyL") { e.preventDefault(); setTool("arrow"); }
+    if (e.key === "Escape" && cvTool !== "select" && cvTool !== "hand") setTool("select");
     if (e.key === "h" || e.key === "H") setTool("hand");
     if (e.key === "a" || e.key === "A") { e.preventDefault(); addFramePop(null); }
     // F: the selected frame full screen (Esc comes back).
@@ -3548,6 +3824,7 @@ export function studioPage(appPath, copy = null, project = "") {
       { label: "Open", key: "↵", run: () => cvOpen(it) },
       { label: "Duplicate", key: "⌘D", run: () => cpDuplicate(it) },
       { label: "Zoom to it", key: "⇧2", run: () => cvFlyTo(it, true) },
+      { label: "Delete", key: "⌫", danger: true, run: () => removeScreen(it.id) },
       { label: "Copy link", run: () => navigator.clipboard && navigator.clipboard.writeText(new URL(it.url || "/", location.origin).href).then(() => note("Link copied.")) },
     ]);
   }
@@ -3567,6 +3844,10 @@ export function studioPage(appPath, copy = null, project = "") {
       { label: "Zoom to fit", key: "⇧1", run: () => fitCanvas() },
       { label: "Zoom to 100%", key: "⇧0", run: () => zoomAt(1, viewport.clientWidth / 2, viewport.clientHeight / 2) },
       "-",
+      { label: "Add text", key: "T", run: () => setTool("text") },
+      { label: "Add section", key: "⇧S", run: () => setTool("section") },
+      "-",
+      { label: "Recently deleted…", run: () => recentlyDeleted(e.clientX, e.clientY) },
       { label: "Keyboard shortcuts", key: "?", run: () => shortcuts() },
     ]);
   });
@@ -3578,7 +3859,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow", "T · ⇧S · ⇧L"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);

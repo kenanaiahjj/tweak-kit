@@ -409,6 +409,33 @@ async function dropVersions(root, copy) {
   for (const ref of refs) await git(root, ["update-ref", "-d", ref]);
 }
 
+/** What the copy changed, file by file, as unified diffs against where it started (for the Code tab). */
+export async function copyDiff(root, id) {
+  const copy = (await readCopies(root)).find((c) => c.id === id);
+  if (!copy) throw oops("That copy is gone", 404);
+  if (!existsSync(copy.dir) || !copy.base) return { files: [] };
+  const paths = await changedPaths(copy, await status(copy.dir));
+  const files = [];
+  let budget = 400_000;
+  for (const p of paths.slice(0, 60)) {
+    let patch = "";
+    if ((await gitRaw(copy.dir, ["ls-files", "--", p])).length) patch = (await gitRaw(copy.dir, ["diff", copy.base, "--", p])).toString("utf8");
+    if (!patch) {
+      // Not tracked (a new file, or one your project doesn't track): all of it, as added lines.
+      const text = await fs.readFile(path.join(copy.dir, p), "utf8").catch(() => "");
+      patch = "@@ new file @@\n" + text.split("\n").map((l) => "+" + l).join("\n");
+    }
+    const lines = patch.split("\n");
+    const added = lines.filter((l) => l.startsWith("+") && !l.startsWith("+++")).length;
+    const removed = lines.filter((l) => l.startsWith("-") && !l.startsWith("---")).length;
+    const cut = patch.length > Math.min(60_000, budget);
+    if (cut) patch = patch.slice(0, Math.max(0, Math.min(60_000, budget)));
+    budget -= patch.length;
+    files.push({ path: p, added, removed, patch, cut });
+  }
+  return { files, more: Math.max(0, paths.length - 60) };
+}
+
 /** Delete: the copy, its folder and its branch, with whatever was explored in it. */
 export async function deleteCopy(root, id) {
   const copy = (await readCopies(root)).find((c) => c.id === id);

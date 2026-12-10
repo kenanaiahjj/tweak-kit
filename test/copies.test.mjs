@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { applyCopy, undoApply, trackVersions, restoreVersion, changedPaths, createCopy, deleteCopy, isMachinery, listCopies, moveCopy, readCopies, slugify } from "../copies.mjs";
+import { applyCopy, undoApply, trackVersions, restoreVersion, copyDiff, changedPaths, createCopy, deleteCopy, isMachinery, listCopies, moveCopy, readCopies, slugify } from "../copies.mjs";
 import { addAsk } from "../asks.mjs";
 import { versionViteConfig } from "../versions.mjs";
 
@@ -130,6 +130,25 @@ test("Apply is refused, changing nothing, when your app changed in the same plac
     await assert.rejects(applyCopy(root, copy.id), /changed in the same places/);
     assert.equal(await fs.readFile(path.join(root, "index.html"), "utf8"), "<h1>From you</h1>\n");
     assert.equal((await readCopies(root)).length, 1); // the copy is still there
+  } finally {
+    await cleanup(root);
+  }
+});
+
+test("Code: the copy's changes as diffs, edited and new files", async () => {
+  const root = await repo();
+  try {
+    const copy = await made(root, await createCopy(root, { name: "Diff" }));
+    assert.deepEqual((await copyDiff(root, copy.id)).files, []);
+    await fs.writeFile(path.join(copy.dir, "index.html"), "<h1>Changed</h1>\n");
+    await fs.writeFile(path.join(copy.dir, "new.css"), "h1 { color: red }\n");
+    const { files } = await copyDiff(root, copy.id);
+    const byPath = Object.fromEntries(files.map((f) => [f.path, f]));
+    assert.deepEqual(Object.keys(byPath).sort(), ["index.html", "new.css"]);
+    assert.equal(byPath["index.html"].added, 1);
+    assert.equal(byPath["index.html"].removed, 1);
+    assert.match(byPath["index.html"].patch, /\+<h1>Changed<\/h1>/);
+    assert.ok(byPath["new.css"].added >= 1);
   } finally {
     await cleanup(root);
   }

@@ -1981,6 +1981,45 @@
     .ref-chip:hover button, .ref-chip button:focus-visible { opacity: 1; }
     .ref-add { height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--bg2); color: var(--label); font-size: 12px; font-weight: 500; cursor: pointer; }
     .ref-add:hover { background: var(--hover); color: var(--text); }
+    /* Clean panel: properties first, in a fixed order; the rest under "All tools". */
+    .bar .tools-toggle { margin-left: auto; height: 24px; padding: 0 9px; border: 0; border-radius: 6px; background: rgba(255,255,255,.07); color: var(--dim); font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; white-space: nowrap; }
+    .bar .tools-toggle:hover { color: var(--text); background: rgba(255,255,255,.11); }
+    .bar .tools-toggle.on { color: var(--text); }
+    .panel.clean .scroll { display: flex; flex-direction: column; }
+    .panel.clean .scroll > * { flex: none; }
+    .panel.clean .el-head > :not(.el-name) { display: none; }
+    .panel.clean .el-head { padding-bottom: 4px; border-bottom: 0; }
+    .panel.clean .el-name { font-size: 13px; font-weight: 600; text-transform: capitalize; }
+    .panel.clean .adv { display: none; }
+    .panel.clean .el-name .el-comp { margin-left: 8px; font-size: 11.5px; font-weight: 500; color: var(--dim); text-transform: none; }
+    /* Ask Claude: a prompt bar pinned to the bottom of the panel, like a design tool's AI box. */
+    .panel.clean .scroll > [data-sec="ask"] { order: 50; margin-top: auto; position: sticky; bottom: 0; z-index: 2; background: var(--bg); padding-top: 10px; padding-bottom: 10px; border-top: 1px solid var(--subtle, rgba(255,255,255,.08)); box-shadow: 0 -12px 16px -12px rgba(0,0,0,.6); }
+    .panel.clean [data-sec="ask"] > h4 { display: none; }
+    .panel.clean .ask-box { position: relative; }
+    .panel.clean .ask-box textarea { padding-right: 64px; }
+    .panel.clean .ask-box .ask-actions { position: absolute; right: 5px; top: 5px; margin: 0; }
+    .panel.clean .ask-box .ask-actions .go { height: 24px; min-height: 0; padding: 0 10px; font-size: 12px; width: auto; }
+    .panel.clean .ask-box .ask-refs, .panel.clean .ask-box .ask-skills, .panel.clean .ask-box .ask-actions .vary { display: none; }
+    .panel.clean .ask-box textarea { min-height: 34px; height: 34px; resize: none; }
+    .panel.clean .ask-box textarea:focus { height: 64px; }
+    .panel.clean [data-sec="size"] { order: 1; }
+    .panel.clean [data-sec="position"] { order: 2; }
+    .panel.clean [data-sec="auto"], .panel.clean [data-sec="grid"] { order: 3; }
+    .panel.clean [data-sec="in"] { order: 4; }
+    .panel.clean [data-sec="spacing"] { order: 5; }
+    .panel.clean [data-sec="text"] { order: 6; }
+    .panel.clean [data-sec="image"] { order: 7; }
+    .panel.clean [data-sec="fill"] { order: 8; }
+    .panel.clean [data-sec="shadow"] { order: 9; }
+    .panel.clean [data-sec="component"] { order: 10; }
+    .panel.clean .el-head { order: 0; }
+    .panel.clean .clean-empty .hints { display: none; }
+    .panel.clean .changes > :not(.unheard) { display: none; }
+    .panel.clean .changes:not(:has(.unheard)) { display: none; }
+    .panel.clean .foot { flex-wrap: nowrap; align-items: center; }
+    .panel.clean .foot .edit-count { flex: none; min-width: 40px; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .panel.clean .foot button.btn { flex: 0 0 auto; order: 0; }
+    .panel.clean .foot button.btn.primary { flex: 1 1 auto; height: 32px; font-size: 13px; }
     .ask-box.dropping { outline: 2px dashed rgba(255,255,255,.35); outline-offset: 4px; border-radius: var(--radius); }
     /* ---------- layout audit ----------
        One scale: 36px rows (fields), 32px buttons, 28px icon and compact buttons, 24px chips; 8px corners on
@@ -3844,6 +3883,11 @@
 
   // Sections fold on a click of their title; which ones are folded is remembered.
   const FOLD_KEY = "ui-tweaks:folded";
+  // Clean panel (the default): the selected layer's properties first, in a fixed order (Size, Position, Layout,
+  // Spacing, Text, Fill & border, Shadow), a one-line Ask, and Discard all / Build. "All tools" shows the rest.
+  const CLEAN_KEY = "ui-tweaks:all-tools";
+  let cleanPanel = true;
+  try { cleanPanel = localStorage.getItem(CLEAN_KEY) !== "1"; } catch {}
   let folded = new Set();
   try { folded = new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || "[]")); } catch {}
   function section(title, ...children) {
@@ -3860,6 +3904,7 @@
       sec.classList.toggle("collapsed", folded.has(title));
       caret.textContent = folded.has(title) ? "▸" : "▾";
     });
+    sec.dataset.sec = title.split(" ")[0].toLowerCase(); // for the clean panel's order
     sec.append(h, ...children.filter(Boolean));
     return sec;
   }
@@ -5069,7 +5114,7 @@
     const box = document.createElement("div");
     box.className = "ask-box";
     const input = document.createElement("textarea");
-    input.placeholder = el ? "Ask Claude to change this, e.g. \"make it a card with an avatar and a status pill\"" : "Ask Claude to change this screen, e.g. \"add a notifications row under Settings\"";
+    input.placeholder = cleanPanel ? (el ? "Ask Claude to change this…" : "Ask Claude to change this screen…") : el ? "Ask Claude to change this, e.g. \"make it a card with an avatar and a status pill\"" : "Ask Claude to change this screen, e.g. \"add a notifications row under Settings\"";
     input.value = state.askDraft || "";
     input.addEventListener("input", () => (state.askDraft = input.value));
     input.addEventListener("keydown", (e) => {
@@ -5120,7 +5165,7 @@
     drawRefs();
     const actions = document.createElement("div");
     actions.className = "ask-actions";
-    const go = Object.assign(document.createElement("button"), { className: "go", textContent: "Do it", title: "Claude edits the code (⌘Enter). Undo with Undo apply" });
+    const go = Object.assign(document.createElement("button"), { className: "go", textContent: cleanPanel ? (IS_MAC ? "Ask ⌘↵" : "Ask") : "Do it", title: "Claude edits the code (⌘Enter). Undo with Undo apply" });
     go.addEventListener("click", () => input.value.trim() ? ask("edit", el, input.value.trim()) : toast("Say what to change first"));
     const vary = Object.assign(document.createElement("button"), {
       textContent: STUDIO ? "Explore" : "Variations",
@@ -5135,6 +5180,7 @@
       if (!target) return toast("Nothing on this screen to explore");
       ask("variations", target, input.value.trim(), { screen: !el });
     });
+    vary.classList.add("vary");
     actions.append(go, vary);
     const list = document.createElement("div");
     list.className = "ask-list";
@@ -5516,11 +5562,12 @@
     closePalette();
     matchCache = new WeakMap(); // one rule match per element per render; the DOM may have changed since
     panel.innerHTML = "";
+    panel.classList.toggle("clean", cleanPanel);
     const bar = document.createElement("div");
     bar.className = "bar";
     const title = document.createElement("div");
     title.className = "title";
-    title.textContent = "Tweaks";
+    title.textContent = cleanPanel ? "Design" : "Tweaks";
     const pick = document.createElement("button");
     pick.className = "icon" + (state.isPicking ? " on" : "");
     pick.title = state.isPicking ? "Inspect (V): clicks select elements. Press C, or click, to interact with the app" : "Interact (C): clicks reach the app. Press V, or click, to inspect";
@@ -5594,7 +5641,9 @@
     });
     // In the studio its toolbar already has Interact / Inspect and the way out: the bar keeps to the panel's own tools.
     const sep = Object.assign(document.createElement("span"), { className: "bar-sep" });
-    bar.append(title, undo, redo, sep, hist, chk, ins, system, ...(STUDIO ? [] : [pick, pop, close]));
+    const tools = Object.assign(document.createElement("button"), { className: "tools-toggle" + (cleanPanel ? "" : " on"), textContent: cleanPanel ? "All tools" : "Simple", title: cleanPanel ? "Show every tool: layers, states, copy as code, tokens, motion, where a change applies" : "Back to the simple panel: just the properties" });
+    tools.addEventListener("click", () => { cleanPanel = !cleanPanel; try { localStorage.setItem(CLEAN_KEY, cleanPanel ? "" : "1"); } catch {} render(); });
+    bar.append(title, undo, redo, sep, ...(cleanPanel ? [] : [hist, chk, ins, system]), tools, ...(STUDIO ? [] : [pick, pop, close]));
     // A narrow panel has no room for the title: drop it rather than show "T…".
     requestAnimationFrame(() => { if (title.isConnected && title.scrollWidth > title.clientWidth + 1) title.style.visibility = "hidden"; });
     panel.append(bar);
@@ -5615,7 +5664,8 @@
       const hints = state.isPicking
         ? [["Click", "Select an element to edit it"], ["Drag", "Move it, or resize it from its handles"], ["Double-click", "Edit its text"], ["C", "Use the app (Interact)"]]
         : [[`${key}-click`, "Pick an element without leaving Interact"], ["V", "Pick with every click (Inspect)"], ["Double-click", "Edit text, once something is picked"]];
-      empty.innerHTML = `<div class="empty-title">${state.isPicking ? "Nothing selected" : "Interacting with the app"}</div><div class="empty-sub">${state.isPicking ? "Edits preview here first; Send to Claude writes them to your source." : "Clicks reach the app, so you can get to the screen you want."}</div><dl class="hints">${hints.map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join("")}</dl>`;
+      if (cleanPanel) empty.classList.add("clean-empty");
+      empty.innerHTML = cleanPanel && state.isPicking ? `<div class="empty-title">Click anything to edit it</div><div class="empty-sub">Double-click text to change the words, drag to move. Or ask Claude below (${key}↵).</div>` : `<div class="empty-title">${state.isPicking ? "Nothing selected" : "Interacting with the app"}</div><div class="empty-sub">${state.isPicking ? "Edits preview here first; Send to Claude writes them to your source." : "Clicks reach the app, so you can get to the screen you want."}</div><dl class="hints">${hints.map(([k, v]) => `<dt><kbd>${k}</kbd></dt><dd>${v}</dd>`).join("")}</dl>`;
       if (state.showInsert) scroll.append(insertSection());
       scroll.append(empty);
       scroll.append(askSection(null));
@@ -5632,11 +5682,18 @@
       const info = describe(el);
       const cs = getComputedStyle(el);
       const head = document.createElement("div");
-      head.className = "sec";
+      head.className = "sec el-head";
       const name = document.createElement("div");
       name.className = "el-name";
       const comp = info.react && info.react.components[0];
       name.textContent = comp ? `<${comp.name}> ${info.tag}` : info.tag;
+      if (cleanPanel) {
+        // A layer name, as a design tool would put it, with the component it sits in beside it.
+        const t = info.tag.toLowerCase();
+        const kind = /^h[1-6]$/.test(t) ? "Heading" : /^(p|span|label|strong|em|small|b|i)$/.test(t) ? "Text" : t === "button" ? "Button" : t === "a" ? "Link" : /^(img|picture|svg)$/.test(t) ? (t === "svg" ? "Icon" : "Image") : /^(input|textarea|select)$/.test(t) ? "Field" : t === "ul" || t === "ol" ? "List" : t === "li" ? "List item" : info.classes[0] ? info.classes[0].replace(/[-_]+/g, " ") : "Frame";
+        name.textContent = kind;
+        if (comp && comp.name.toLowerCase() !== kind.toLowerCase()) name.append(Object.assign(document.createElement("span"), { className: "el-comp", textContent: comp.name })); name.title = [comp ? `<${comp.name}> ${info.tag}` : info.tag, info.classes.length ? "." + info.classes.slice(0, 4).join(" .") : "", info.react && info.react.jsxSource || ""].filter(Boolean).join("\n");
+      }
       const extra = (state.also || []).filter((n) => n.isConnected).length;
       if (extra) name.textContent += ` + ${extra} more selected`;
       const meta = document.createElement("div");
@@ -5729,8 +5786,9 @@
       const props = componentSection(el);
       if (props) scroll.append(props);
       const tokensHere = tokensSection(el);
-      if (tokensHere) scroll.append(tokensHere);
-      scroll.append(offTokenSection(el));
+      if (tokensHere) scroll.append(Object.assign(tokensHere, { className: tokensHere.className + " adv" }));
+      const offToken = offTokenSection(el);
+      if (offToken) { offToken.classList.add("adv"); scroll.append(offToken); }
 
       const current = state.tweaks.get(keyOf(el));
       const warnings = current && el.isConnected ? hiddenReasons(current) : [];
@@ -5781,10 +5839,12 @@
       scroll.append(section("Size",
         grid("size-row", sizeControl(el, "width", "Width"), sizeControl(el, "height", "Height")),
         tapTargetRow(el),
-        lbl("Min / max width"),
-        grid("grid2", numberField(el, "min-width", "↤", { min: 0 }), numberField(el, "max-width", "↦", { min: 0 })),
-        lbl("Content"),
-        segmented(el, "overflow", [["visible", "Visible"], ["hidden", "Clip"], ["auto", "Scroll"]]),
+        ...(cleanPanel ? [] : [
+          lbl("Min / max width"),
+          grid("grid2", numberField(el, "min-width", "↤", { min: 0 }), numberField(el, "max-width", "↦", { min: 0 })),
+          lbl("Content"),
+          segmented(el, "overflow", [["visible", "Visible"], ["hidden", "Clip"], ["auto", "Scroll"]]),
+        ]),
       ));
 
       scroll.append(positionSection(el));
@@ -5830,7 +5890,8 @@
       shadowInput.addEventListener("change", () => setStyle(el, "box-shadow", shadowInput.value.trim()));
       shadowInput.addEventListener("keydown", (e) => e.stopPropagation());
       scroll.append(section("Shadow", shadowInput));
-      scroll.append(motionSection(el));
+      const motion = motionSection(el);
+      if (motion) { motion.classList.add("adv"); scroll.append(motion); }
 
       const tweak = state.tweaks.get(keyOf(el));
       const note = document.createElement("textarea");
@@ -5877,7 +5938,9 @@
       }
       const shared = everywhere ? reachCount(el) : null;
       const reachNote = shared ? lbl(`Previewing on ${shared} element${shared === 1 ? "" : "s"} on this screen`) : null;
-      scroll.append(section("Apply to", reach, reachNote, scope, note));
+      const applyTo = section("Apply to", reach, reachNote, scope, note);
+      applyTo.classList.add("adv");
+      scroll.append(applyTo);
     }
 
     const changes = document.createElement("div");
@@ -6177,6 +6240,14 @@
       sendBtn.textContent = drafts.length ? `Applying ${drafts.length}…` : "Changes apply as you make them";
       if (!drafts.length) sendBtn.classList.add("instant-idle");
       sendBtn.title = "Instant mode sends each change by itself; click to send now";
+    }
+    if (cleanPanel) {
+      // Like a design tool: how many edits, throw them away, or build them into the code.
+      const count = Object.assign(document.createElement("span"), { className: "edit-count", textContent: "✎ " + list.length, title: list.length ? summarize(list[list.length - 1]).join(" · ") : "No edits yet" });
+      reset.textContent = "Discard all";
+      if (!state.instant) { sendBtn.textContent = drafts.length ? `Build ${drafts.length}` : "Build"; sendBtn.title = "Write your edits into the code"; }
+      foot.append(count, reset, sendBtn);
+      return;
     }
     foot.append(reset, copy, codeBtn, instant, sendBtn);
   }

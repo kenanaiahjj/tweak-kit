@@ -796,6 +796,8 @@ export function studioPage(appPath, copy = null) {
   .on-canvas #ui-tweaks-root { display: none; }
   .on-canvas .tb-break { display: none; } /* one row is enough */
   .on-canvas .tb-group.tb-end { order: 10; }
+  /* Embedded in a copy's card on the canvas (Edit): the screen, Interact/Inspect and the panel; the card has the rest. */
+  .embed .toolbar .tb-group:not(:has(.vs-modes)), .embed .tb-break, .embed .pages, .embed .minimap, .embed .cv-bar { display: none !important; }
   /* Canvas copies: live, on their own branch. Green: running code, unlike the violet explorations. */
   .cv-copy .cv-tag { background: #4ade80; color: #0b2414; }
   .cv-copy .cv-head .cv-meta { padding: 0 calc(6px * var(--iz)); border-radius: calc(4px * var(--iz)); background: rgba(74,222,128,.14); color: #86efac; }
@@ -813,6 +815,8 @@ export function studioPage(appPath, copy = null) {
   .pages button.pg-copy i { flex: none; width: 8px; height: 8px; margin-right: 8px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px #4ade80; background: rgba(74,222,128,.2); }
   .pages button.pg-copy .src { display: inline; margin-left: auto; color: var(--dim); font-family: inherit; font-size: 11px; }
   .cv-layer { user-select: none; -webkit-user-select: none; }
+  .cv-copy.editing { z-index: 20; }
+  .cv-copy.editing .cv-body { background: var(--bg); }
   .cv-ghost { position: absolute; display: none; pointer-events: none; border-radius: calc(6px * var(--iz)); box-shadow: inset 0 0 0 calc(2px * var(--iz)) #4ade80; background: rgba(74,222,128,.08); z-index: 5; }
   .cv-ghost.on { display: block; }
   .cv-ghost span { position: absolute; left: 0; top: calc(-22px * var(--iz)); font-size: calc(12px * var(--iz)); font-weight: 600; color: #4ade80; white-space: nowrap; }
@@ -1025,6 +1029,9 @@ export function studioPage(appPath, copy = null) {
 
   const $ = (s) => document.querySelector(s);
   const COPY = ${copyJson};
+  // Inside its card on the project's canvas (Edit): just the screen, Interact/Inspect and the docked panel.
+  const EMBED = !!COPY && new URLSearchParams(location.search).has("embed");
+  if (EMBED) document.documentElement.classList.add("embed");
   const viewport = $(".viewport"), world = $(".world");
   const VIEW_KEY = "ui-tweaks:studio-view";
   let view = { grid: false, base: false, pages: false, cam: null, mode: "focus", focus: null };
@@ -1032,6 +1039,14 @@ export function studioPage(appPath, copy = null) {
   view.vsMode = "interact"; // the studio opens in Interact: the app works as usual until V (or Inspect) picks elements
   // The canvas is home; a screen opens from it at its real size (Canvas, or Esc, goes back). A copy's own studio is one screen.
   view.mode = COPY ? "focus" : "canvas";
+  if (EMBED) {
+    view.pages = false;
+    view.vsMode = "inspect"; // Edit means editing: clicks pick elements
+    // Named as a design tool would: Play uses the app, Design picks layers.
+    const [play, design] = document.querySelectorAll(".vs-modes button");
+    play.textContent = "Play";
+    design.textContent = "Design";
+  }
   const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch {} };
 
   // ---------- pop-up placement ----------
@@ -2541,7 +2556,7 @@ export function studioPage(appPath, copy = null) {
     }
     if (kind === "copy") {
       const actions = el.querySelector(".cv-actions");
-      const btn = (text, title, run, cls) => { const b = Object.assign(document.createElement("button"), { textContent: text, title }); if (cls) b.className = cls; b.addEventListener("click", (e) => { e.stopPropagation(); const c = itemById(it.id); if (c) run(c, b); }); actions.insertBefore(b, actions.querySelector(".cv-flag")); };
+      const btn = (text, title, run, cls) => { const b = Object.assign(document.createElement("button"), { textContent: text, title }); if (cls) b.className = cls; b.addEventListener("click", (e) => { e.stopPropagation(); const c = itemById(it.id); if (c) run(c, b); }); actions.insertBefore(b, actions.querySelector(".cv-flag")); return b; };
       // Double-click its name to rename it (the branch keeps its name).
       const nameEl = el.querySelector(".cv-name");
       el.querySelector(".cv-head").title = "Drag to move · double-click to rename";
@@ -2565,7 +2580,7 @@ export function studioPage(appPath, copy = null) {
         input.addEventListener("blur", () => finish(true));
       };
       btn("Prompt", "Ask Claude to change this copy", cpPrompt, "primary");
-      btn("Edit", "Open it in its own studio to tweak by hand (Back returns here)", cpEdit);
+      btn("Edit", "Edit it right here: Inspect and the design panel open beside the screen", cpEdit).dataset.role = "edit";
       btn("Apply", "Put what changed into your app (the live screen updates); it's kept on its branch too", cpApply);
       btn("Delete", "Delete the copy and its branch", cpDelete);
     }
@@ -2833,6 +2848,7 @@ export function studioPage(appPath, copy = null) {
     cpLoad();
   }
   function cpLive(id) {
+    if (cv.editing && cv.editing !== id) { cv.editing = null; setTimeout(drawCanvas); } // leaving a copy closes its editing
     cv.live = id;
     for (const [cid, card] of cv.cards) card.el.classList.toggle("live", card.kind === "copy" && cid === id);
   }
@@ -2909,10 +2925,26 @@ export function studioPage(appPath, copy = null) {
       } catch (e) { note("Couldn’t delete it: " + e.message); }
     });
   }
+  // Edit opens the editing tools right on the canvas: the card widens to hold the copy's own studio (its dev
+  // server runs the kit), with Inspect and the docked panel beside the screen. Done, or a click elsewhere, closes it.
+  const CP_PANEL = 336;
+  const cpEditSize = (c) => { const [w, h] = c.req.size; return [w + CP_PANEL + 96, h + 132]; };
   function cpEdit(c) {
+    if (cv.editing === c.id) return cpEditDone();
     if (c.status !== "ready") return cpOpen(c);
-    // Its own studio (its own dev server runs the kit): the docked panel, Inspect, Send; Back returns here.
-    location.href = c.url + "/__ui-tweaks/studio?path=" + encodeURIComponent(c.path || "/");
+    cv.editing = c.id;
+    cpLive(c.id);
+    drawCanvas();
+    const r = itemRect(c);
+    const [W, H] = cpEditSize(c);
+    const z = Math.min(1, (viewport.clientWidth - 80) / W, (viewport.clientHeight - 110) / H);
+    cam = { z, x: (viewport.clientWidth - W * z) / 2 - r.x * z, y: 84 - r.y * z };
+    applyCam();
+  }
+  function cpEditDone() {
+    if (!cv.editing) return;
+    cv.editing = null;
+    drawCanvas();
   }
   function fillCopy(card, c) {
     const nameEl = card.el.querySelector(".cv-name");
@@ -2922,12 +2954,17 @@ export function studioPage(appPath, copy = null) {
     const flag = card.el.querySelector(".cv-flag");
     flag.textContent = c.busy ? "Claude is working…" : c.changed ? c.changed + " file" + (c.changed === 1 ? "" : "s") + " changed" : "No changes yet";
     flag.classList.toggle("busy", !!c.busy);
-    const src = c.status === "ready" && c.url ? c.url + (c.path || "/") : "";
+    const editing = cv.editing === c.id && c.status === "ready";
+    card.el.classList.toggle("editing", editing);
+    const editBtn = [...card.el.querySelectorAll(".cv-actions button")].find((b) => b.dataset.role === "edit");
+    if (editBtn) { editBtn.textContent = editing ? "Done" : "Edit"; editBtn.classList.toggle("primary", editing); }
+    let [w, h] = c.req.size;
+    if (editing) { [w, h] = cpEditSize(c); Object.assign(card.body.style, { width: w + "px", height: h + "px" }); }
+    const src = c.status === "ready" && c.url ? (editing ? c.url + "/__ui-tweaks/studio?embed=1&path=" + encodeURIComponent(c.path || "/") : c.url + (c.path || "/")) : "";
     const key = src || c.status + "|" + (c.error || "");
     if (card.shown === key) return;
     card.shown = key;
     card.body.innerHTML = "";
-    const [w, h] = c.req.size;
     if (src) {
       const f = Object.assign(document.createElement("iframe"), { src, title: c.name });
       Object.assign(f.style, { width: w + "px", height: h + "px" });

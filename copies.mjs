@@ -410,6 +410,32 @@ async function dropVersions(root, copy) {
 }
 
 /** What the copy changed, file by file, as unified diffs against where it started (for the Code tab). */
+/** What one version changed: the diff from the version before it (or from where the copy started). */
+export async function versionDiff(root, id, n) {
+  const copy = (await readCopies(root)).find((c) => c.id === id);
+  if (!copy) throw oops("That copy is gone", 404);
+  const list = copy.versions || [];
+  const i = list.findIndex((v) => v.n === Number(n));
+  if (i < 0) throw oops("That version is gone", 404);
+  const v = list[i], from = i > 0 ? list[i - 1].sha : null;
+  // The first version is where the copy started (your app as it was, uncommitted changes included).
+  if (!from || !existsSync(copy.dir)) return { n: v.n, label: v.label, at: v.at, files: [], start: i === 0 };
+  const names = (await git(copy.dir, ["diff", "--name-only", from, v.sha, "--", ".", ...SKIP])).out.split("\n").filter(Boolean);
+  const files = [];
+  let budget = 400_000;
+  for (const p of names.slice(0, 60)) {
+    let patch = (await gitRaw(copy.dir, ["diff", from, v.sha, "--", p])).toString("utf8");
+    const lines = patch.split("\n");
+    const added = lines.filter((l) => l.startsWith("+") && !l.startsWith("+++")).length;
+    const removed = lines.filter((l) => l.startsWith("-") && !l.startsWith("---")).length;
+    const cut = patch.length > Math.min(60_000, budget);
+    if (cut) patch = patch.slice(0, Math.max(0, Math.min(60_000, budget)));
+    budget -= patch.length;
+    files.push({ path: p, added, removed, patch, cut });
+  }
+  return { n: v.n, label: v.label, at: v.at, files, more: Math.max(0, names.length - 60) };
+}
+
 export async function copyDiff(root, id) {
   const copy = (await readCopies(root)).find((c) => c.id === id);
   if (!copy) throw oops("That copy is gone", 404);

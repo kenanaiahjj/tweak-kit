@@ -5,7 +5,7 @@ import { updateStatus } from "./update.mjs";
 import { adoptToken, createToken, scanTokens, setToken } from "./tokens.mjs";
 import { systemPage } from "./system-page.mjs";
 import { addAsk, askStatus, cancelAsk } from "./asks.mjs";
-import { applyCopy, undoApply, trackVersions, restoreVersion, copyDiff, copyAt, createCopy, deleteCopy, listCopies, moveCopy, startCopy, stopCopy } from "./copies.mjs";
+import { applyCopy, undoApply, trackVersions, restoreVersion, versionDiff, copyDiff, copyAt, createCopy, deleteCopy, listCopies, moveCopy, startCopy, stopCopy } from "./copies.mjs";
 import { queueTokens, sendToPaper } from "./paper.mjs";
 import net from "node:net";
 import { jsxAt, toTailwind } from "./code.mjs";
@@ -876,23 +876,23 @@ export function studioPage(appPath, copy = null, project = "") {
   .cv-side .sd-tabs button:active { scale: 1; }
   .cv-side .sd-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; }
   .cv-side .sd-pane[hidden] { display: none; }
-  .cv-side .sd-file { margin: 0 -8px 4px; border-radius: 8px; }
-  .cv-side .sd-file-top { display: flex; align-items: baseline; gap: 6px; width: 100%; padding: 7px 8px; border-radius: 8px; background: transparent; color: var(--tk-hi, #fff); text-align: left; }
-  .cv-side .sd-file-top:hover { background: rgba(var(--tk-fg, 255,255,255), .05); }
-  .cv-side .sd-file-top:active { scale: 1; }
-  .cv-side .sd-chev { display: inline-block; width: 8px; color: rgba(var(--tk-fg, 255,255,255), .4); transition: rotate .15s; }
-  .cv-side .sd-file.open .sd-chev { rotate: 90deg; }
-  .cv-side .sd-fname { font-weight: 600; white-space: nowrap; }
-  .cv-side .sd-fdir { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: rgba(var(--tk-fg, 255,255,255), .4); font-size: 11px; }
-  .cv-side .sd-add, .cv-side .sd-del { font: 500 11px var(--mono); font-variant-numeric: tabular-nums; }
-  .cv-side .sd-add { color: var(--tk-c4ade80, #4ade80); }
-  .cv-side .sd-del { color: var(--tk-cfca5a5, #fca5a5); }
-  .cv-side .sd-file pre { display: none; margin: 2px 0 8px; padding: 6px 0; overflow: auto; max-height: 420px; border-radius: 8px; background: rgba(var(--tk-fg, 255,255,255), .04); font: 11px/1.55 var(--mono); color: rgba(var(--tk-fg, 255,255,255), .7); }
-  .cv-side .sd-file.open pre { display: block; }
-  .cv-side .sd-file pre div { padding: 0 10px; white-space: pre; min-width: max-content; }
-  .cv-side .sd-file pre .add { background: rgba(74,222,128,.13); color: var(--tk-hi, #fff); }
-  .cv-side .sd-file pre .del { background: rgba(248,113,113,.13); color: rgba(var(--tk-fg, 255,255,255), .6); text-decoration: line-through; text-decoration-color: rgba(248,113,113,.4); }
-  .cv-side .sd-file pre .hunk { color: rgba(var(--tk-fg, 255,255,255), .35); padding-top: 4px; }
+  .cv-side .sd-file, .av-files .sd-file { margin: 0 -8px 4px; border-radius: 8px; }
+  .cv-side .sd-file-top, .av-files .sd-file-top { display: flex; align-items: baseline; gap: 6px; width: 100%; padding: 7px 8px; border-radius: 8px; background: transparent; color: var(--tk-hi, #fff); text-align: left; }
+  .cv-side .sd-file-top:hover, .av-files .sd-file-top:hover { background: rgba(var(--tk-fg, 255,255,255), .05); }
+  .cv-side .sd-file-top:active, .av-files .sd-file-top:active { scale: 1; }
+  .cv-side .sd-chev, .av-files .sd-chev { display: inline-block; width: 8px; color: rgba(var(--tk-fg, 255,255,255), .4); transition: rotate .15s; }
+  .cv-side .sd-file.open .sd-chev, .av-files .sd-file.open .sd-chev { rotate: 90deg; }
+  .cv-side .sd-fname, .av-files .sd-fname { font-weight: 600; white-space: nowrap; }
+  .cv-side .sd-fdir, .av-files .sd-fdir { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; color: rgba(var(--tk-fg, 255,255,255), .4); font-size: 11px; }
+  .cv-side .sd-add, .cv-side .sd-del, .av-files .sd-add, .av-files .sd-del { font: 500 11px var(--mono); font-variant-numeric: tabular-nums; }
+  .cv-side .sd-add, .av-files .sd-add { color: var(--tk-c4ade80, #4ade80); }
+  .cv-side .sd-del, .av-files .sd-del { color: var(--tk-cfca5a5, #fca5a5); }
+  .cv-side .sd-file pre, .av-files .sd-file pre { display: none; margin: 2px 0 8px; padding: 6px 0; overflow: auto; max-height: 420px; border-radius: 8px; background: rgba(var(--tk-fg, 255,255,255), .04); font: 11px/1.55 var(--mono); color: rgba(var(--tk-fg, 255,255,255), .7); }
+  .cv-side .sd-file.open pre, .av-files .sd-file.open pre { display: block; }
+  .cv-side .sd-file pre div, .av-files .sd-file pre div { padding: 0 10px; white-space: pre; min-width: max-content; }
+  .cv-side .sd-file pre .add, .av-files .sd-file pre .add { background: rgba(74,222,128,.13); color: var(--tk-hi, #fff); }
+  .cv-side .sd-file pre .del, .av-files .sd-file pre .del { background: rgba(248,113,113,.13); color: rgba(var(--tk-fg, 255,255,255), .6); text-decoration: line-through; text-decoration-color: rgba(248,113,113,.4); }
+  .cv-side .sd-file pre .hunk, .av-files .sd-file pre .hunk { color: rgba(var(--tk-fg, 255,255,255), .35); padding-top: 4px; }
   /* The canvas, Dessn's way: sidebar on the left, the selection's panel on the right, tools at the bottom, no top bar. */
   .on-canvas .toolbar, .on-canvas .cv-bar { display: none !important; }
   .on-canvas .pages:not(.vs-pages) { display: block !important; width: 248px; padding: 0 10px 12px; }
@@ -959,6 +959,32 @@ export function studioPage(appPath, copy = null, project = "") {
   .cv-texts { z-index: 100000; }
   .ins-layer { position: absolute; inset: 0; pointer-events: none; z-index: 25; overflow: hidden; }
   .ins-layer > div { position: absolute; box-sizing: border-box; }
+  .av-sheet { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(0,0,0,.45); }
+  .av-sheet[hidden] { display: none; }
+  .av-card { width: min(1080px, calc(100vw - 64px)); height: min(720px, calc(100vh - 64px)); display: flex; flex-direction: column; border-radius: 14px; background: var(--tk-n1e1e1e, #1e1e1e); box-shadow: 0 0 0 1px rgba(var(--tk-fg, 255,255,255),.08), 0 24px 64px rgba(0,0,0,calc(.5 * var(--tk-sh, 1))); overflow: hidden; }
+  .av-top { display: flex; align-items: baseline; gap: 10px; padding: 14px 16px; border-bottom: 1px solid rgba(var(--tk-fg, 255,255,255),.08); }
+  .av-top b { font-size: 14px; }
+  .av-sub { color: rgba(var(--tk-fg, 255,255,255),.5); font-size: 12px; }
+  .av-x { margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: inherit; font-size: 18px; cursor: pointer; }
+  .av-x:hover { background: rgba(var(--tk-fg, 255,255,255),.08); }
+  .av-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px 1fr; }
+  .av-list { overflow-y: auto; padding: 8px; border-right: 1px solid rgba(var(--tk-fg, 255,255,255),.08); display: flex; flex-direction: column; gap: 2px; }
+  .av-v { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .av-v:hover { background: rgba(var(--tk-fg, 255,255,255),.05); }
+  .av-v.on { background: rgba(13,153,255,.16); }
+  .av-v i { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 4px; background: rgba(var(--tk-fg, 255,255,255),.3); }
+  .av-v.now i { background: #4ade80; }
+  .av-v span { display: grid; gap: 2px; min-width: 0; }
+  .av-v b { font-weight: 500; font-size: 12px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .av-v small { color: rgba(var(--tk-fg, 255,255,255),.45); font-size: 11px; }
+  .av-detail { overflow-y: auto; padding: 16px; min-width: 0; }
+  .av-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
+  .av-head b { display: block; font-size: 14px; font-weight: 600; line-height: 1.4; text-wrap: pretty; }
+  .av-head small { color: rgba(var(--tk-fg, 255,255,255),.5); font-size: 12px; }
+  .av-head button { flex: none; height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: #0d99ff; color: #fff; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+  .av-head button:disabled { opacity: .5; }
+  .sd-allv { float: right; height: 18px; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: rgba(var(--tk-fg, 255,255,255),.55); font: inherit; font-size: 11px; text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .sd-allv:hover { background: rgba(var(--tk-fg, 255,255,255),.08); color: rgba(var(--tk-fg, 255,255,255),.9); }
   .pt-box { box-shadow: inset 0 0 0 2px #a78bfa; background: rgba(167,139,250,.08); border-radius: 2px; }
   .pt-hover { box-shadow: inset 0 0 0 1.5px #a78bfa; }
   .pt-num { width: 18px; height: 18px; border-radius: 9px; background: #a78bfa; color: #fff; font: 700 10px/18px system-ui, -apple-system, sans-serif; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
@@ -3373,7 +3399,11 @@ export function studioPage(appPath, copy = null, project = "") {
     if (!d.files.length) { box.append(Object.assign(document.createElement("div"), { className: "sd-hint", textContent: "Nothing changed yet. Ask Claude or Edit the copy; what changes shows here as code, exactly as Apply will put it into your app." })); return; }
     const head = Object.assign(document.createElement("h5"), { textContent: d.files.length + " file" + (d.files.length === 1 ? "" : "s") + " changed" + (d.more ? " (+" + d.more + " more)" : "") });
     box.append(head);
-    for (const f of d.files) {
+    drawPatches(box, d.files, open);
+  } // var: renderSide can run before this line does
+  // Changed files as collapsible diffs (the Code tab and See all versions).
+  function drawPatches(box, files, open) {
+    for (const f of files) {
       const el = Object.assign(document.createElement("div"), { className: "sd-file" + (open.has(f.path) || d.files.length === 1 ? " open" : "") });
       el.dataset.path = f.path;
       const top = Object.assign(document.createElement("button"), { className: "sd-file-top", title: f.path });
@@ -3396,6 +3426,59 @@ export function studioPage(appPath, copy = null, project = "") {
       el.append(top, pre);
       box.append(el);
     }
+  }
+  // ---------- See all versions (⇧⌘Y), as in Dessn ----------
+  async function allVersions(it) {
+    if (!it || !cv.copies.includes(it)) return note("Select a copy to see its versions.");
+    let m = $(".av-sheet");
+    if (!m) {
+      m = Object.assign(document.createElement("div"), { className: "av-sheet" });
+      m.innerHTML = '<div class="av-card"><div class="av-top"><b class="av-title"></b><span class="av-sub"></span><button class="av-x" title="Close (Esc)">×</button></div><div class="av-main"><div class="av-list"></div><div class="av-detail"></div></div></div>';
+      m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
+      m.querySelector(".av-x").addEventListener("click", () => (m.hidden = true));
+      addEventListener("keydown", (e) => { if (e.key === "Escape" && !m.hidden) { e.stopPropagation(); m.hidden = true; } }, true);
+      document.body.append(m);
+    }
+    m.hidden = false;
+    m.querySelector(".av-title").textContent = it.name;
+    const vs = (it.versions || []).slice().reverse();
+    m.querySelector(".av-sub").textContent = vs.length + " version" + (vs.length === 1 ? "" : "s") + " · " + it.branch;
+    const list = m.querySelector(".av-list"), detail = m.querySelector(".av-detail");
+    list.innerHTML = "";
+    if (!vs.length) { detail.innerHTML = '<div class="sd-hint">No versions yet: each change Claude or you make to the copy is kept here.</div>'; return; }
+    const show = async (v, i, row) => {
+      for (const r of list.children) r.classList.toggle("on", r === row);
+      detail.innerHTML = '<div class="av-head"><div><b></b><small></small></div></div><div class="av-files"><div class="sd-hint">Loading…</div></div>';
+      detail.querySelector("b").textContent = v.label;
+      detail.querySelector("small").textContent = (i === 0 ? "Now · " : "") + new Date(v.at).toLocaleString() + " · version " + v.n;
+      if (i > 0) {
+        const r = Object.assign(document.createElement("button"), { className: "primary", textContent: "Restore this version", title: "Bring the copy back to this version (what's there now is kept as a version too)" });
+        r.addEventListener("click", async () => {
+          r.disabled = true;
+          try { await cpCall("POST", "/__ui-tweaks/copies/" + it.id + "/restore", { n: v.n }); note("Restored “" + v.label + "”."); m.hidden = true; } catch (e) { note("Couldn’t restore it: " + e.message); r.disabled = false; }
+          cpLoad();
+        });
+        detail.querySelector(".av-head").append(r);
+      }
+      const files = detail.querySelector(".av-files");
+      try {
+        const d = await cpCall("GET", "/__ui-tweaks/copies/" + it.id + "/versions/" + v.n);
+        if (!row.classList.contains("on")) return;
+        files.innerHTML = "";
+        if (!d.files.length) return files.append(Object.assign(document.createElement("div"), { className: "sd-hint", textContent: d.start ? "Where the copy started: your app as it was when you made it, uncommitted changes included. Later versions show what changed from here." : "No file changes in this version." }));
+        files.append(Object.assign(document.createElement("h5"), { textContent: "What changed · " + d.files.length + " file" + (d.files.length === 1 ? "" : "s") + (d.more ? " (+" + d.more + " more)" : "") }));
+        drawPatches(files, d.files, new Set(d.files.length <= 3 ? d.files.map((f) => f.path) : []));
+      } catch (e) { files.innerHTML = ""; files.append(Object.assign(document.createElement("div"), { className: "sd-hint", textContent: "Couldn’t read it: " + e.message })); }
+    };
+    vs.forEach((v, i) => {
+      const row = Object.assign(document.createElement("button"), { className: "av-v" + (i === 0 ? " now" : "") });
+      row.innerHTML = "<i></i><span><b></b><small></small></span>";
+      row.querySelector("b").textContent = v.label;
+      row.querySelector("small").textContent = (i === 0 ? "Now · " : "") + ago(v.at);
+      row.addEventListener("click", () => show(v, i, row));
+      list.append(row);
+    });
+    show(vs[0], 0, list.firstChild);
   } // var: renderSide can run before this line does
   function sideAsk() {
     renderSide();
@@ -3444,7 +3527,7 @@ export function studioPage(appPath, copy = null, project = "") {
         ? '<div class="sd-tabs"><button class="on" data-tab="design">Design</button><button data-tab="code">Code</button></div><div class="sd-pane" data-pane="design">' +
           '<div class="sd-sec"><div class="sd-head"><span class="cv-tag">Copy</span><b class="sd-name" title="Double-click to rename"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="play" title="Use the copy right here (or double-click it)">Play</button><button data-a="edit" title="Design it: select layers and change them in the panel">Edit</button><button data-a="compare" title="Swipe between your live app and this copy">Compare</button></div></div>' +
           '<div class="sd-sec"><h5>Ask Claude</h5><div class="sd-ask"><textarea placeholder="Ask Claude to change this copy…"></textarea><button title="Send (⌘↵)">Ask ⌘↵</button></div><div class="sd-busy" hidden>Claude is working on it…</div></div>' +
-          '<div class="sd-sec sd-grow"><h5>Versions</h5><div class="sd-versions"></div></div></div>' +
+          '<div class="sd-sec sd-grow"><h5>Versions <button class="sd-allv" title="See all versions (⇧⌘Y)">See all</button></h5><div class="sd-versions"></div></div></div>' +
           '<div class="sd-pane" data-pane="code" hidden><div class="sd-sec sd-grow sd-code"></div></div>' +
           '<div class="sd-foot"><span class="sd-count"></span><button class="danger" data-a="delete" title="Delete the copy and its branch">Delete</button><button class="primary" data-a="apply" title="Put what changed into your app (the live screen updates); it’s kept on its branch too">Apply to app</button></div>'
         : '<div class="sd-sec"><div class="sd-head"><b class="sd-name"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="open" title="Work on it at full size (or double-click it)">Open</button><button data-a="dup" title="A real copy of your app to change (or Option-drag the screen)">Duplicate</button><button data-a="point" title="Point at parts of the screen to ask Claude about (E)">Select <kbd>E</kbd></button></div><button class="sd-cmp" data-a="versions" title="Open this screen beside another branch or commit, side by side">⑂ Compare versions…</button></div>' +
@@ -3520,6 +3603,7 @@ export function studioPage(appPath, copy = null, project = "") {
           inp.addEventListener("blur", commit);
         }
       }
+      if (kind === "copy") box.querySelector(".sd-allv").addEventListener("click", () => allVersions(itemById(it.id)));
       if (kind === "copy") box.querySelector(".sd-name").addEventListener("dblclick", () => { const card = cv.cards.get(it.id); if (card && card.rename) card.rename(); });
     }
     // What changes as it goes.
@@ -4300,6 +4384,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (mod && e.key === "\\\\") { e.preventDefault(); document.querySelector(".studio").classList.toggle("panels-off"); viewport.classList.toggle("side-open", !document.querySelector(".studio").classList.contains("panels-off")); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
     if (mod && e.shiftKey && e.code === "KeyL") { const it = itemById(cv.sel); if (it && !cv.copies.includes(it)) { e.preventDefault(); return cvLock(it); } }
+    if (mod && e.shiftKey && e.code === "KeyY") { e.preventDefault(); return allVersions(itemById(cv.sel)); }
     if (mod && e.code === "KeyZ") { e.preventDefault(); return undoStep(!e.shiftKey); }
     if (mod && e.code === "KeyY") { e.preventDefault(); return undoStep(false); }
     if (mod && e.key === "0") { e.preventDefault(); return zoomAt(1, openW() / 2, viewport.clientHeight / 2); }
@@ -4427,7 +4512,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);
@@ -5515,7 +5600,7 @@ export function createTweaksHandler({ root, getVersion, commit = false, copyOf =
       // Canvas copies: a real copy of the app (its own branch, checkout and dev server) to explore a design in.
       if (!copyOf && (url.pathname === `${PREFIX}/copies` || url.pathname.startsWith(`${PREFIX}/copies/`))) {
         try {
-          const [, id, action] = url.pathname.slice(`${PREFIX}/copies`.length).split("/");
+          const [, id, action, arg] = url.pathname.slice(`${PREFIX}/copies`.length).split("/");
           const body = req.method === "GET" || req.method === "DELETE" ? {} : JSON.parse((await readBody(req, 20_000)) || "{}");
           if (!id && req.method === "GET") { await trackVersions(root, await askStatus(root).catch(() => [])).catch(() => {}); return send(res, 200, { copies: await listCopies(root) }); }
           if (!id && req.method === "POST") return send(res, 200, await createCopy(root, body));
@@ -5523,6 +5608,7 @@ export function createTweaksHandler({ root, getVersion, commit = false, copyOf =
           if (id && req.method === "POST" && action === "stop") return send(res, 200, { ok: stopCopy(root, id) });
           if (id && req.method === "POST" && action === "apply") return send(res, 200, await applyCopy(root, id, body));
           if (id && req.method === "GET" && action === "diff") return send(res, 200, await copyDiff(root, id));
+          if (id && req.method === "GET" && action === "versions" && arg) return send(res, 200, await versionDiff(root, id, arg));
           if (id && req.method === "POST" && action === "restore") return send(res, 200, await restoreVersion(root, id, body.n));
           if (id && req.method === "POST" && action === "undo") return send(res, 200, await undoApply(root, id));
           if (id && req.method === "PATCH") return send(res, 200, await moveCopy(root, id, body));

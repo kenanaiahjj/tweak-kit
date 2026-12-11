@@ -1334,13 +1334,13 @@ export function studioPage(appPath, copy = null, project = "") {
   .studio.on-canvas .pages .th-row::before { display: none; }
   .th-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .th-row .th-at { flex: none; margin-left: 8px; color: var(--pm-faint, rgba(255,255,255,.4)); font-size: 11px; font-variant-numeric: tabular-nums; }
-  .th-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--pm-faint, rgba(255,255,255,.35)); }
-  .th-row .th-dot { position: absolute; left: 11px; top: 50%; translate: 0 -50%; }
-  .th-dot.done { background: #4ade80; }
-  .th-dot.failed { background: #e5484d; }
-  .th-dot.waiting, .th-dot.running { background: var(--pm-accent, #0d99ff); box-shadow: 0 0 0 3px rgba(13,153,255,.2); animation: th-pulse 1.4s ease-in-out infinite; }
+  .th-dot { flex: none; box-sizing: border-box; padding: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--pm-faint, rgba(255,255,255,.35)); }
+  .pages .th-row i.th-dot { padding: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--pm-faint, rgba(255,255,255,.35)); position: absolute; left: 11px; top: 50%; translate: 0 -50%; }
+  .th-dot.th-s-done, .pages .th-row i.th-dot.th-s-done { background: #4ade80; }
+  .th-dot.th-s-failed, .pages .th-row i.th-dot.th-s-failed { background: #e5484d; }
+  .th-dot.th-s-waiting, .th-dot.th-s-running, .pages .th-row i.th-dot.th-s-waiting, .pages .th-row i.th-dot.th-s-running { background: var(--pm-accent, #0d99ff); box-shadow: 0 0 0 3px rgba(13,153,255,.2); animation: th-pulse 1.4s ease-in-out infinite; }
   @keyframes th-pulse { 50% { box-shadow: 0 0 0 5px rgba(13,153,255,.06); } }
-  @media (prefers-reduced-motion: reduce) { .th-dot.waiting, .th-dot.running { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .th-dot.th-s-waiting, .th-dot.th-s-running { animation: none; } }
   .th-more { display: block; height: 26px; margin: 2px 0 0; padding: 0 8px 0 26px; border: 0; border-radius: 7px; background: transparent; color: var(--pm-muted, rgba(255,255,255,.55)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
   .th-more:hover { background: var(--pm-hover, rgba(255,255,255,.06)); color: var(--pm-text, #fff); }
   .th-pop { position: fixed; z-index: 55; width: 340px; max-height: min(560px, calc(100vh - 16px)); overflow: auto; padding: 14px 16px 12px; border-radius: 12px; background: var(--pm-raise, #262626); box-shadow: 0 0 0 1px var(--pm-line, rgba(255,255,255,.08)), var(--pm-shadow, 0 8px 24px rgba(0,0,0,.4)); color: var(--pm-text, #fff); font: 12.5px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -1364,6 +1364,10 @@ export function studioPage(appPath, copy = null, project = "") {
   .th-pop .th-foot .th-go:hover { background: #2aa5ff; }
   .th-pop .th-page { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pm-faint, rgba(255,255,255,.4)); font-size: 11.5px; }
   .th-pop .th-foot .th-copy { margin-left: auto; }
+  .th-pop .th-note { margin-top: 12px; padding: 8px 10px; border-radius: 8px; background: rgba(13,153,255,.1); color: var(--pm-muted, rgba(255,255,255,.7)); font-size: 12px; }
+  .th-pop .th-foot .th-cancel { color: #ff6b70; }
+  .th-pop .th-foot .th-cancel:hover { background: rgba(229,72,77,.14); }
+  .th-row .th-dot.th-s-running ~ .th-at, .th-row .th-dot.th-s-waiting ~ .th-at { color: var(--pm-accent, #0d99ff); }
   /* Menus, sheets and toasts */
   .ctx-menu { padding: 5px; border-radius: 11px; background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); color: var(--pm-text); }
   .ctx-menu button { height: 28px; border-radius: 6px; font-size: 12.5px; }
@@ -2152,11 +2156,11 @@ export function studioPage(appPath, copy = null, project = "") {
     const list = th.all ? th.asks : th.asks.slice(0, 5);
     const busy = th.asks.filter((a) => a.status === "waiting" || a.status === "running").length;
     return "<h4>Threads <span>" + (busy ? busy + " working" : th.asks.length) + "</span></h4>" + '<div class="pg-list th-list">' +
-      list.map((a) => '<button class="pg-route th-row" data-thread="' + esc(a.id) + '" title="' + esc((a.instruction || "").slice(0, 300)) + '"><i class="th-dot ' + esc(a.status || "") + '"></i><span class="name">' + esc(threadTitle(a)) + '</span><span class="th-at">' + esc(thAgo(a.at)) + "</span></button>").join("") +
+      list.map((a) => '<button class="pg-route th-row" data-thread="' + esc(a.id) + '" title="' + esc((a.instruction || "").slice(0, 300)) + '"><i class="th-dot th-s-' + esc(a.status || "") + '"></i><span class="name">' + esc(threadTitle(a)) + '</span><span class="th-at">' + esc(a.status === "running" ? "working" : a.status === "waiting" ? "queued" : thAgo(a.at)) + "</span></button>").join("") +
       (th.asks.length > 5 ? '<button class="th-more">' + (th.all ? "Show fewer" : "Show all " + th.asks.length) + "</button>" : "") + "</div>";
   }
   // A thread's card, beside the sidebar: what was asked, what Claude did, where.
-  function threadOpen(id, row) {
+  function threadOpen(id, row, refresh) {
     const a = th.asks.find((x) => x.id === id);
     let pop = $(".th-pop");
     if (!pop) {
@@ -2165,17 +2169,18 @@ export function studioPage(appPath, copy = null, project = "") {
       addEventListener("pointerdown", (e) => { if (!pop.hidden && !e.target.closest(".th-pop, .th-row")) pop.hidden = true; }, true);
       addEventListener("keydown", (e) => { if (e.key === "Escape") pop.hidden = true; });
     }
-    if (!a || (th.open === id && !pop.hidden)) { pop.hidden = true; th.open = null; return; }
+    if (!a || (!refresh && th.open === id && !pop.hidden)) { pop.hidden = true; th.open = null; return; }
     th.open = id;
     const where = threadWhere(a);
-    const STATUS = { waiting: "Waiting for Claude", running: "Claude is working", done: "Done", failed: "Didn't finish" };
+    const STATUS = { waiting: "Queued: Claude takes it next", running: "Claude is working", done: "Done", failed: "Didn't finish" };
     const variants = Array.isArray(a.variants) ? a.variants : [];
     const files = Array.isArray(a.files) ? a.files : [];
-    pop.innerHTML = '<div class="th-head"><i class="th-dot ' + esc(a.status || "") + '"></i><b>' + esc(STATUS[a.status] || a.status || "") + '</b><span>' + esc(a.at ? new Date(+a.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "") + '</span></div>' +
+    pop.innerHTML = '<div class="th-head"><i class="th-dot th-s-' + esc(a.status || "") + '"></i><b>' + esc(STATUS[a.status] || a.status || "") + '</b><span>' + esc(a.at ? new Date(+a.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "") + '</span></div>' +
       '<div class="th-you"><h6>You asked</h6><p></p></div>' +
       (a.summary || a.error || variants.length ? '<div class="th-claude"><h6>Claude</h6><p class="th-sum"></p>' + (variants.length ? '<ul class="th-vars">' + variants.map((v) => "<li><b>" + esc(v.name || "") + "</b> " + esc(v.why || "") + "</li>").join("") + "</ul>" : "") + "</div>" : "") +
       (files.length ? '<div class="th-files">' + files.map((f) => "<code>" + esc(f) + "</code>").join("") + "</div>" : "") +
-      '<div class="th-foot">' + (where.item ? '<button class="th-go">Go to ' + esc(where.label) + "</button>" : where.label ? '<span class="th-page">' + esc(where.label) + "</span>" : "") + '<button class="th-copy">Copy request</button></div>';
+      (a.status === "running" ? '<div class="th-note">Claude has started on this, so it can’t be stopped from here. Stop it in the Claude Code session that’s running it.</div>' : "") +
+      '<div class="th-foot">' + (a.status === "waiting" ? '<button class="th-cancel">Cancel</button>' : "") + (where.item ? '<button class="th-go">Go to ' + esc(where.label) + "</button>" : where.label ? '<span class="th-page">' + esc(where.label) + "</span>" : "") + '<button class="th-copy">Copy request</button></div>';
     // Requests the kit wrote for you carry data after their first line: show the sentence, not the data.
     const raw = a.instruction || TH_KIND[a.kind] || "";
     const made = threadTitle(a) !== raw.split("\\n")[0].trim();
@@ -2186,8 +2191,21 @@ export function studioPage(appPath, copy = null, project = "") {
     const go = pop.querySelector(".th-go");
     if (go) go.addEventListener("click", () => { pop.hidden = true; cvSelect(where.item.id); cvFlyTo(where.item); });
     pop.querySelector(".th-copy").addEventListener("click", () => copyText(a.instruction || "", "Request copied."));
-    const r = row.getBoundingClientRect();
+    const cancel = pop.querySelector(".th-cancel");
+    if (cancel) cancel.addEventListener("click", async () => {
+      cancel.disabled = true;
+      try {
+        const r = await fetch("/__ui-tweaks/ask/" + encodeURIComponent(a.id), { method: "DELETE" });
+        if (!r.ok) throw new Error(r.statusText);
+        pop.hidden = true;
+        th.open = null;
+        note("Cancelled: Claude won't pick it up.");
+        loadPages();
+      } catch (e) { cancel.disabled = false; note("Couldn't cancel: " + e.message); }
+    });
     pop.hidden = false;
+    if (refresh || !row) return;
+    const r = row.getBoundingClientRect();
     pop.style.left = r.right + 10 + "px";
     pop.style.top = Math.max(8, Math.min(r.top - 8, innerHeight - pop.offsetHeight - 8)) + "px";
   }
@@ -2205,6 +2223,16 @@ export function studioPage(appPath, copy = null, project = "") {
     if (finding) loadPages.t = setTimeout(loadPages, 2000);
     // Threads (Dessn's list under "This file"): every ask, newest first; it refreshes while one is working.
     th.asks = asks.slice().sort((x, y) => (+y.at || 0) - (+x.at || 0));
+    // A thread that was working and has finished: say so, as Dessn does.
+    const was = th.status;
+    th.status = new Map(th.asks.map((a) => [a.id, a.status]));
+    if (was) for (const a of th.asks) {
+      const before = was.get(a.id);
+      if ((before === "waiting" || before === "running") && (a.status === "done" || a.status === "failed")) {
+        note((a.status === "done" ? "Claude finished: " : "Claude couldn't finish: ") + "“" + threadTitle(a).slice(0, 60) + "”", { label: "Show", run: () => { const row = document.querySelector('.th-row[data-thread="' + CSS.escape(a.id) + '"]'); if (row) threadOpen(a.id, row); } });
+      }
+    }
+    if (th.open && $(".th-pop") && !$(".th-pop").hidden) setTimeout(() => threadOpen(th.open, null, true), 0); // the open card follows along, where it is
     if (!finding && th.asks.some((a) => a.status === "waiting" || a.status === "running")) loadPages.t = setTimeout(loadPages, 3000);
     const fid = focusedId();
     const screens = canvas.artboards;
@@ -3814,6 +3842,7 @@ export function studioPage(appPath, copy = null, project = "") {
         await cpCall("POST", "/__ui-tweaks/ask", { kind: "edit", instruction: text, dir: it.dir, page: { url: it.path } });
         note("Claude is changing “" + it.name + "”. It updates live, and each change is kept as a version.");
         cpLoad();
+        loadPages(); // the new thread shows, and the list keeps itself current while Claude works
         return true;
       } catch (e) { note("Couldn’t ask Claude: " + e.message); return false; }
     }

@@ -3280,20 +3280,74 @@ export function studioPage(appPath, copy = null, project = "") {
     select(a.id);
     setMode("focus", a.id);
   }
-  // Smart guides, as in Dessn and Figma: frames being moved line up with other frames' edges and centres.
+  // Smart guides, as in Dessn and Figma: what's being moved lines up with the edges and centres of the
+  // frames, sections, images and text around it, and snaps to the spacing already used between frames.
+  const noteEl = (n) => cv.layer && cv.layer.querySelector('[data-id="' + CSS.escape(n.id) + '"]');
+  const rectOf = (g) => {
+    if (!cvNotes().includes(g)) return itemRect(g);
+    if (g.w && g.h) return { x: g.x, y: g.y, w: g.w, h: g.h };
+    const el = noteEl(g);
+    return { x: g.x, y: g.y, w: el ? el.offsetWidth : 0, h: el ? el.offsetHeight : 0 };
+  };
   const movedBox = (group, dx, dy) => {
-    const rs = group.map(([g, gx, gy]) => { const r = itemRect(g); return { x: gx + dx, y: gy + dy, w: r.w, h: r.h }; });
+    const rs = group.map(([g, gx, gy]) => { const r = rectOf(g); return { x: gx + dx, y: gy + dy, w: r.w, h: r.h }; });
     const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
     return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
   };
-  const snapOthers = (group) => { const ids = new Set(group.map(([g]) => g.id)); return [...canvas.artboards, ...cvVariants(), ...cv.copies].filter((x) => !ids.has(x.id) && cv.cards.has(x.id)).map(itemRect); };
+  const snapOthers = (group) => {
+    const ids = new Set(group.map(([g]) => g.id));
+    return [...canvas.artboards, ...cvVariants(), ...cv.copies].filter((x) => !ids.has(x.id) && cv.cards.has(x.id))
+      .concat(cvNotes().filter((n) => !ids.has(n.id)))
+      .map(rectOf).filter((r) => r.w > 0 && r.h > 0);
+  };
   const xs = (r) => [r.x, r.x + r.w / 2, r.x + r.w], ys = (r) => [r.y, r.y + r.h / 2, r.y + r.h];
+  const overlap = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
+  // The nearest thing on each side that the box faces, with the gap to it.
+  function neighbours(box, others) {
+    const near = { l: null, r: null, u: null, d: null };
+    for (const o of others) {
+      if (overlap(box.y, box.y + box.h, o.y, o.y + o.h) > 0) {
+        const gl = box.x - (o.x + o.w), gr = o.x - (box.x + box.w);
+        if (gl > 0 && (!near.l || gl < near.l.g)) near.l = { g: gl, o };
+        if (gr > 0 && (!near.r || gr < near.r.g)) near.r = { g: gr, o };
+      }
+      if (overlap(box.x, box.x + box.w, o.x, o.x + o.w) > 0) {
+        const gu = box.y - (o.y + o.h), gd = o.y - (box.y + box.h);
+        if (gu > 0 && (!near.u || gu < near.u.g)) near.u = { g: gu, o };
+        if (gd > 0 && (!near.d || gd < near.d.g)) near.d = { g: gd, o };
+      }
+    }
+    return near;
+  }
+  // Gaps already used between neighbouring frames, each with where to show it.
+  function knownGaps(others) {
+    const h = [], v = [];
+    for (const a of others) {
+      const n = neighbours(a, others);
+      if (n.r && n.r.g <= 1600) h.push({ g: n.r.g, x: a.x + a.w, y: (Math.max(a.y, n.r.o.y) + Math.min(a.y + a.h, n.r.o.y + n.r.o.h)) / 2 });
+      if (n.d && n.d.g <= 1600) v.push({ g: n.d.g, y: a.y + a.h, x: (Math.max(a.x, n.d.o.x) + Math.min(a.x + a.w, n.d.o.x + n.d.o.w)) / 2 });
+    }
+    return { h, v };
+  }
   function snapMove(group, dx, dy) {
-    const box = movedBox(group, dx, dy), tol = 6 / cam.z;
+    const box = movedBox(group, dx, dy), tol = 6 / cam.z, others = snapOthers(group);
     let bx = null, by = null;
-    for (const o of snapOthers(group)) {
-      for (const a of xs(box)) for (const b of xs(o)) { const d = b - a; if (Math.abs(d) <= tol && (!bx || Math.abs(d) < Math.abs(bx.d))) bx = { d, at: b }; }
-      for (const a of ys(box)) for (const b of ys(o)) { const d = b - a; if (Math.abs(d) <= tol && (!by || Math.abs(d) < Math.abs(by.d))) by = { d, at: b }; }
+    const take = (cur, d, extra) => (Math.abs(d) <= tol && (!cur || Math.abs(d) < Math.abs(cur.d)) ? { d, ...extra } : cur);
+    for (const o of others) {
+      for (const a of xs(box)) for (const b of xs(o)) bx = take(bx, b - a, { at: b });
+      for (const a of ys(box)) for (const b of ys(o)) by = take(by, b - a, { at: b });
+    }
+    // Equal spacing: the same gap on both sides, or a gap already used between other frames.
+    const near = neighbours(box, others), known = knownGaps(others);
+    if (near.l && near.r) bx = take(bx, (near.r.g - near.l.g) / 2, { eq: "mid" });
+    if (near.u && near.d) by = take(by, (near.d.g - near.u.g) / 2, { eq: "mid" });
+    for (const k of known.h) {
+      if (near.l) bx = take(bx, k.g - near.l.g, { eq: k });
+      if (near.r) bx = take(bx, near.r.g - k.g, { eq: k });
+    }
+    for (const k of known.v) {
+      if (near.u) by = take(by, k.g - near.u.g, { eq: k });
+      if (near.d) by = take(by, near.d.g - k.g, { eq: k });
     }
     return { bx, by };
   }
@@ -3305,20 +3359,7 @@ export function studioPage(appPath, copy = null, project = "") {
     const line = (x, y, w, h, cls) => cv.layer.append(Object.assign(document.createElement("div"), { className: "cv-snap" + (cls || ""), style: "left:" + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px" }));
     // The gap to the nearest frame on each side that it faces, measured as in Dessn (a line and the number).
     const tag = (x, y, n) => cv.layer.append(Object.assign(document.createElement("div"), { className: "cv-snap cv-gap-n", textContent: Math.round(n), style: "left:" + x + "px;top:" + y + "px;transform:scale(" + t + ") translate(-50%,-50%)" }));
-    const over = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
-    const near = { l: null, r: null, u: null, d: null };
-    for (const o of others) {
-      if (over(box.y, box.y + box.h, o.y, o.y + o.h) > 0) {
-        const gl = box.x - (o.x + o.w), gr = o.x - (box.x + box.w);
-        if (gl > 0 && (!near.l || gl < near.l.g)) near.l = { g: gl, o };
-        if (gr > 0 && (!near.r || gr < near.r.g)) near.r = { g: gr, o };
-      }
-      if (over(box.x, box.x + box.w, o.x, o.x + o.w) > 0) {
-        const gu = box.y - (o.y + o.h), gd = o.y - (box.y + box.h);
-        if (gu > 0 && (!near.u || gu < near.u.g)) near.u = { g: gu, o };
-        if (gd > 0 && (!near.d || gd < near.d.g)) near.d = { g: gd, o };
-      }
-    }
+    const near = neighbours(box, others);
     for (const [k, n] of Object.entries(near)) {
       if (!n || n.g > 1600) continue;
       const o = n.o;
@@ -3331,6 +3372,11 @@ export function studioPage(appPath, copy = null, project = "") {
         line(x - t / 2, y0, t, n.g, " cv-gap");
         tag(x, y0 + n.g / 2, n.g);
       }
+    }
+    // The spacing it matched elsewhere, measured too.
+    for (const e of [sn.bx && sn.bx.eq, sn.by && sn.by.eq]) if (e && e !== "mid") {
+      if (sn.bx && e === sn.bx.eq) { line(e.x, e.y - t / 2, e.g, t, " cv-gap"); tag(e.x + e.g / 2, e.y, e.g); }
+      else { line(e.x - t / 2, e.y, t, e.g, " cv-gap"); tag(e.x, e.y + e.g / 2, e.g); }
     }
     // A line for every edge or centre now lined up (left and centre can both match), across all the frames on it.
     if (sn.bx) for (const at of xs(box)) {
@@ -4458,7 +4504,10 @@ export function studioPage(appPath, copy = null, project = "") {
         if (sizing && cur.kind === "image") { cur.w = Math.max(40, Math.round(start.w + dx)); cur.h = Math.round(cur.w * start.h / start.w); } // keeps its proportions
         else if (sizing) { cur.w = Math.max(120, snap8(start.w + dx)); cur.h = Math.max(80, snap8(start.h + dy)); }
         else {
-          cur.x = snap8(start.nx + dx); cur.y = snap8(start.ny + dy);
+          const group = [[cur, start.nx, start.ny], ...inside];
+          const sn = ev.ctrlKey ? {} : snapMove(group, dx, dy);
+          cur.x = sn.bx ? Math.round(start.nx + dx + sn.bx.d) : snap8(start.nx + dx); cur.y = sn.by ? Math.round(start.ny + dy + sn.by.d) : snap8(start.ny + dy);
+          snapDraw(group, cur.x - start.nx, cur.y - start.ny, sn);
           for (const [it, ix, iy] of inside) {
             it.x = ix + cur.x - start.nx; it.y = iy + cur.y - start.ny;
             const card = cv.cards.get(it.id);
@@ -4471,6 +4520,7 @@ export function studioPage(appPath, copy = null, project = "") {
       const up = () => {
         el.removeEventListener("pointermove", move);
         el.removeEventListener("pointerup", up);
+        snapDraw();
         if (!moved) return;
         save();
         for (const [it] of inside) if (cv.copies.includes(it)) cpCall("PATCH", "/__ui-tweaks/copies/" + it.id, { x: it.x, y: it.y }).catch(() => {});

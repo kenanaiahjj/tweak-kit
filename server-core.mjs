@@ -1312,6 +1312,22 @@ export function studioPage(appPath, copy = null, project = "") {
   .studio.on-canvas .pages .pg-route:has(.pg-hit) > span { flex: none; width: 100%; line-height: 16px; height: auto; }
   .pages .pg-route .pg-hit { display: block; width: 100%; white-space: nowrap; margin-left: 0 !important; }
   .pages .pg-route .pg-hit { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--pm-faint, rgba(255,255,255,.4)); font-size: 11.5px; margin-left: 6px; }
+
+  /* Full screen: step through saved states */
+  .cv-fullhud { position: absolute; left: 50%; bottom: 20px; translate: -50% 0; z-index: 6; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--pm-raise, #262626); box-shadow: 0 0 0 1px var(--pm-line, rgba(255,255,255,.08)), var(--pm-shadow, 0 8px 24px rgba(0,0,0,.4)); font: 500 12.5px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: var(--pm-text, #fff); white-space: nowrap; }
+  .cv-fullhud[hidden] { display: none; }
+  .full .cv-card:not(.selected) { opacity: .12; }
+  .full .cv-card .cv-actions, .full .cv-sections, .full .cv-texts { display: none; }
+  .cv-fullhud button { height: 30px; min-width: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition-property: background-color, scale; transition-duration: .12s; }
+  .cv-fullhud button:hover { background: var(--pm-hover, rgba(255,255,255,.06)); }
+  .cv-fullhud button:active { scale: .96; }
+  .cv-fullhud button[data-h="prev"], .cv-fullhud button[data-h="next"] { padding: 0; font-size: 18px; color: var(--pm-muted, rgba(255,255,255,.6)); }
+  .cv-fullhud .fh-pos { margin: 0 4px; color: var(--pm-faint, rgba(255,255,255,.4)); font-variant-numeric: tabular-nums; }
+  .cv-fullhud b { max-width: 260px; overflow: hidden; text-overflow: ellipsis; font-weight: 600; margin-right: 4px; }
+  .cv-fullhud i { width: 1px; height: 18px; margin: 0 4px; background: var(--pm-line, rgba(255,255,255,.1)); }
+  .cv-fullhud kbd { all: unset; margin-left: 6px; color: var(--pm-faint, rgba(255,255,255,.4)); font-size: 11px; }
+  .cv-fullhud button[data-h="play"] { background: var(--pm-accent, #0d99ff); color: #fff; }
+  .cv-fullhud button[data-h="play"] kbd { color: rgba(255,255,255,.75); }
   /* Menus, sheets and toasts */
   .ctx-menu { padding: 5px; border-radius: 11px; background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); color: var(--pm-text); }
   .ctx-menu button { height: 28px; border-radius: 6px; font-size: 12.5px; }
@@ -1392,7 +1408,7 @@ export function studioPage(appPath, copy = null, project = "") {
         <div class="world"></div>
         <div class="cv-bar" hidden><b>Canvas</b><span class="cv-count"></span><button class="cv-concept primary" title="A screen for a feature your app doesn't have yet: describe it, Claude designs it in your app's look">New concept</button><button class="cv-refresh" title="Take a fresh picture of every screen">Refresh pictures</button><span class="cv-legend"><i class="code"></i>Your app<i class="lg-copy"></i>Copy (live, own branch)<i class="ex"></i>Exploration</span><span class="cv-hint">Double-click to work on a screen</span></div>
         <aside class="cv-side" hidden><div class="sd-zoom"><button class="z-out" title="Zoom out (⌘−)">−</button><button class="z-val" title="Zoom options"></button><button class="z-in" title="Zoom in (⌘+)">+</button></div><div class="sd-body"></div></aside>
-        <div class="cv-tools" hidden><button data-t="select" class="on" title="Select (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg></button><button data-t="hand" title="Hand (H, or hold Space)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button><button data-t="text" title="Text (T)"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button><button data-t="section" title="Section (⇧S): a labelled area to group frames"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 3h6"/></svg></button><button data-t="inspect" title="Inspect (⇧D): sizes, spacing and type; click a layer, hover another to measure"><svg viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 12h8M12 8v8"/></svg></button><button data-t="image" title="Image (I): pick one, or paste or drop it on the canvas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg></button><button data-t="arrow" title="Arrow (⇧L): drag from one frame to another"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg></button><i></i><button data-t="frame" title="Add frame: a page of your app by its address (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></button><button data-t="concept" title="New concept: describe a screen, Claude designs it in your app's look"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></button><i></i><button data-t="help" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button></div><div class="cv-framebar" hidden></div>
+        <div class="cv-tools" hidden><button data-t="select" class="on" title="Select (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg></button><button data-t="hand" title="Hand (H, or hold Space)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button><button data-t="text" title="Text (T)"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button><button data-t="section" title="Section (⇧S): a labelled area to group frames"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 3h6"/></svg></button><button data-t="inspect" title="Inspect (⇧D): sizes, spacing and type; click a layer, hover another to measure"><svg viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 12h8M12 8v8"/></svg></button><button data-t="image" title="Image (I): pick one, or paste or drop it on the canvas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg></button><button data-t="arrow" title="Arrow (⇧L): drag from one frame to another"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg></button><i></i><button data-t="frame" title="Add frame: a page of your app by its address (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></button><button data-t="concept" title="New concept: describe a screen, Claude designs it in your app's look"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></button><i></i><button data-t="help" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button></div><div class="cv-framebar" hidden></div><div class="cv-fullhud" hidden></div>
         <div class="shield"></div>
       </div>
     </div>
@@ -3203,6 +3219,14 @@ export function studioPage(appPath, copy = null, project = "") {
     for (const [kind, it] of items) fillCard(cv.cards.get(it.id) || makeCard(kind, it), it);
     if (cv.multi) for (const id of [...cv.multi]) if (!ids.has(id)) cv.multi.delete(id);
     cvSelect(cv.sel, true);
+    // Opened from a frame's link (Copy link): straight to that frame.
+    if (!cv.hashDone) {
+      // Copies arrive after the screens: keep looking until the frame is there.
+      const m = /frame=([^&]+)/.exec(location.hash);
+      const it = m && itemById(decodeURIComponent(m[1]));
+      if (!m || it) cv.hashDone = true;
+      if (it) { cvSelect(it.id); cvFlyTo(it, true); }
+    }
     cpLive(cv.live && cv.copies.some((c) => c.id === cv.live && c.status === "ready") ? cv.live : null);
     drawNotes();
     drawLinks();
@@ -3282,7 +3306,7 @@ export function studioPage(appPath, copy = null, project = "") {
     bar.querySelector(".cv-count").textContent = canvas.artboards.length + " screens" + (nc ? " · " + nc + " cop" + (nc === 1 ? "y" : "ies") : "") + (n ? " · " + n + " variation" + (n === 1 ? "" : "s") : "") + (cv.queue.length ? " · picturing " + cv.queue.length + "…" : "");
   }
   // The canvas area left of the panel (all of it with the panels hidden).
-  function openW() { return viewport.clientWidth - (viewport.classList.contains("side-open") ? 336 : 0); }
+  function openW() { return viewport.clientWidth - (viewport.classList.contains("side-open") && !document.querySelector(".studio.full") ? 336 : 0); }
   // Canvas colour: yours, kept with the view; empty follows the theme.
   function paintCanvas() {
     viewport.style.background = isCanvas() && view.cvBg ? view.cvBg : "";
@@ -4665,15 +4689,8 @@ export function studioPage(appPath, copy = null, project = "") {
     if (e.key === "h" || e.key === "H") setTool("hand");
     if (e.key === "a" || e.key === "A") { e.preventDefault(); addFramePop(null); }
     // F: the selected frame full screen (Esc comes back).
-    if ((e.key === "f" || e.key === "F") && cv.sel) {
-      const st = document.querySelector(".studio");
-      const on = !st.classList.contains("full");
-      st.classList.toggle("full", on);
-      viewport.classList.toggle("side-open", !on);
-      const it = itemById(cv.sel);
-      if (it && cv.copies.includes(it) && on && cv.live !== it.id) cpOpen(it); else if (it) cvFlyTo(it, true);
-    }
-    if (e.key === "Escape" && document.querySelector(".studio.full")) { document.querySelector(".studio").classList.remove("full"); viewport.classList.add("side-open"); }
+    if ((e.key === "f" || e.key === "F") && cv.sel) cvFull(!document.querySelector(".studio.full"));
+    if (e.key === "Escape" && document.querySelector(".studio.full")) { e.uitLeftFull = true; cvFull(false); }
   });
   addEventListener("keyup", (e) => { if (e.code === "Space") setHand(toolHand); });
   paintCanvas();
@@ -4691,8 +4708,10 @@ export function studioPage(appPath, copy = null, project = "") {
       b.disabled = !!it.disabled;
       b.innerHTML = "<span></span><kbd></kbd>";
       b.firstChild.textContent = it.label;
-      b.lastChild.textContent = it.key || "";
-      b.addEventListener("click", () => { m.hidden = true; it.run(); });
+      b.lastChild.textContent = it.sub ? "›" : it.key || "";
+      // A submenu (Dessn's More): opens in place, with a way back.
+      if (it.sub) b.addEventListener("click", () => { const l = m.offsetLeft, t = m.offsetTop; ctxMenu(l, t, [{ label: "‹ " + it.label, run: () => ctxMenu(l, t, items) }, "-", ...it.sub]); });
+      else b.addEventListener("click", () => { m.hidden = true; it.run(); });
       m.append(b);
     }
     m.hidden = false;
@@ -4728,21 +4747,27 @@ export function studioPage(appPath, copy = null, project = "") {
     }
     if (canvas.artboards.includes(it)) return ctxMenu(x, y, [
       { label: "Ask Claude", key: "⌘↵", run: () => sideAsk() },
+      { label: "Copy prompt for Claude Code", run: () => copyText(agentPrompt(it), "Prompt copied: paste it into Claude Code and say what to change.") },
       "-",
       { label: cv.play === it.id ? "Stop playing" : "Play", key: "↵", run: () => cvPlay(cv.play === it.id ? null : it.id) },
+      { label: "Full screen", key: "F", run: () => cvFull(true) },
       { label: "Open", run: () => cvOpen(it) },
       { label: "Duplicate", key: "⌘D", run: () => cpDuplicate(it) },
-      { label: "Zoom to it", key: "⇧2", run: () => cvFlyTo(it, true) },
-      { label: "Compare versions…", run: () => compareVersions(it) },
-      { label: "Copy as PNG", key: "⇧⌘C", run: () => exportPng(it, "copy") },
-      { label: "Export PNG…", run: () => exportPng(it, "download") },
       "-",
-      { label: it.locked ? "Unlock" : "Lock", key: "⇧⌘L", run: () => cvLock(it) },
-      { label: "Bring to front", key: "]", run: () => cvOrder(it, 1) },
-      { label: "Send to back", key: "[", run: () => cvOrder(it, -1) },
+      { label: "Copy as PNG", key: "⇧⌘C", run: () => exportPng(it, "copy") },
+      { label: "Copy link", run: () => copyText(frameLink(it), "Link to this frame copied.") },
+      { label: "More", sub: [
+        { label: "Zoom to it", key: "⇧2", run: () => cvFlyTo(it, true) },
+        { label: "Compare versions…", run: () => compareVersions(it) },
+        { label: "Export PNG…", run: () => exportPng(it, "download") },
+        { label: "Copy page address", run: () => copyText(new URL(it.url || "/", location.origin).href, "Page address copied.") },
+        "-",
+        { label: it.locked ? "Unlock" : "Lock", key: "⇧⌘L", run: () => cvLock(it) },
+        { label: "Bring to front", key: "]", run: () => cvOrder(it, 1) },
+        { label: "Send to back", key: "[", run: () => cvOrder(it, -1) },
+      ] },
       "-",
       { label: "Delete", key: "⌫", danger: true, disabled: !!it.locked, run: () => removeScreen(it.id) },
-      { label: "Copy link", run: () => navigator.clipboard && navigator.clipboard.writeText(new URL(it.url || "/", location.origin).href).then(() => note("Link copied.")) },
     ]);
   }
   viewport.addEventListener("contextmenu", (e) => {
@@ -4780,7 +4805,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a screen or copy (open: double-click)", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Full screen: previous · next state", "← →"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a screen or copy (open: double-click)", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);
@@ -4806,7 +4831,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (!mod && !e.shiftKey && (e.key === "e" || e.key === "E") && it && cv.copies.includes(it)) { e.preventDefault(); return cpEdit(it); }
     if (mod && !e.shiftKey && (e.key === "d" || e.key === "D") && it && canvas.artboards.includes(it)) { e.preventDefault(); return cpDuplicate(it); }
     if (mod && e.shiftKey && (e.key === "y" || e.key === "Y") && it && cv.copies.includes(it)) { e.preventDefault(); sideTab("design"); const v = $(".cv-side .sd-versions"); if (v) v.scrollIntoView({ block: "nearest" }); return; }
-    if (e.key === "Escape" && !cv.live && !cv.play && !cv.compare && cv.sel) cvSelect(null);
+    if (e.key === "Escape" && !e.uitLeftFull && !cv.live && !cv.play && !cv.compare && cv.sel) cvSelect(null);
   });
   // ⌘↵ with something selected on the canvas: ask Claude about it.
   addEventListener("keydown", (e) => {
@@ -4851,6 +4876,76 @@ export function studioPage(appPath, copy = null, project = "") {
     wait.append(box);
     card.body.append(wait);
   }
+  // ---------- links and prompts ----------
+  const copyText = (t, msg) => (navigator.clipboard ? navigator.clipboard.writeText(t).then(() => note(msg), () => note("Couldn't copy.")) : note("Couldn't copy."));
+  // The studio, opened on this frame.
+  const frameLink = (it) => location.origin + location.pathname + "#frame=" + encodeURIComponent(it.id);
+  // What Claude Code needs to work on a screen, for pasting into a session of your own.
+  function agentPrompt(it) {
+    return "Work on the screen “" + (it.name || it.url) + "” of this app (open it at " + new URL(it.url || "/", location.origin).href + ")." +
+      pointsText(it.id) + "\\n\\nWhat I want changed: ";
+  }
+
+  // ---------- Full screen (F), as Dessn's: ‹ › step through the screen's saved states ----------
+  function cvFull(on) {
+    const st = document.querySelector(".studio");
+    st.classList.toggle("full", on);
+    viewport.classList.toggle("side-open", !on);
+    const it = itemById(cv.sel);
+    if (it && cv.copies.includes(it) && on && cv.live !== it.id) cpOpen(it); else if (it) cvFlyTo(it, true);
+    drawFrameBar();
+  }
+  // The frames to step through: the arrow chain it's in, else screens of the same name ("Wallet · …"), else all screens.
+  function fullSeq(it) {
+    const arr = cvArrows();
+    const nextOf = (id) => (arr.find((a) => a.from === id) || {}).to, prevOf = (id) => (arr.find((a) => a.to === id) || {}).from;
+    let start = it.id;
+    const back = new Set([start]);
+    while (prevOf(start) && !back.has(prevOf(start))) { start = prevOf(start); back.add(start); }
+    const chain = [], seen = new Set();
+    for (let c = start; c && !seen.has(c); c = nextOf(c)) { seen.add(c); const x = itemById(c); if (x && canvas.artboards.includes(x)) chain.push(x); }
+    if (chain.length > 1 && chain.includes(it)) return chain;
+    const base = (n) => (n || "").split(" · ")[0].trim();
+    const fam = canvas.artboards.filter((a) => base(a.name) === base(it.name));
+    if (fam.length > 1) return fam.sort((a, b) => a.y - b.y || a.x - b.x);
+    return canvas.artboards;
+  }
+  function fullStep(d) {
+    const it = itemById(cv.sel);
+    if (!it || !canvas.artboards.includes(it)) return;
+    const seq = fullSeq(it), i = seq.indexOf(it);
+    const next = seq[(i + d + seq.length) % seq.length];
+    if (!next || next === it) return;
+    if (cv.play) cvPlay(null);
+    cvSelect(next.id);
+    cvFlyTo(next, true);
+  }
+  function drawFullHud() {
+    const hud = $(".cv-fullhud");
+    if (!hud) return;
+    const it = itemById(cv.sel);
+    const show = !!document.querySelector(".studio.full") && isCanvas() && !!it && canvas.artboards.includes(it);
+    hud.hidden = !show;
+    if (!show) return;
+    const seq = fullSeq(it);
+    hud.innerHTML = '<button data-h="prev" title="Previous (←)">‹</button><span class="fh-pos"></span><b></b><button data-h="next" title="Next (→)">›</button><i></i>' +
+      '<button data-h="play">' + (cv.play === it.id ? "Stop playing" : "Play <kbd>↵</kbd>") + '</button><button data-h="exit">Exit <kbd>Esc</kbd></button>';
+    hud.querySelector(".fh-pos").textContent = seq.indexOf(it) + 1 + " / " + seq.length;
+    hud.querySelector("b").textContent = it.name || it.url;
+  }
+  $(".cv-fullhud").addEventListener("click", (e) => {
+    const b = e.target.closest("button"), it = itemById(cv.sel);
+    if (!b || !it) return;
+    if (b.dataset.h === "prev") fullStep(-1);
+    if (b.dataset.h === "next") fullStep(1);
+    if (b.dataset.h === "play") cvPlay(cv.play === it.id ? null : it.id);
+    if (b.dataset.h === "exit") { if (cv.play) cvPlay(null); cvFull(false); }
+  });
+  addEventListener("keydown", (e) => {
+    if (!document.querySelector(".studio.full") || !isCanvas() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); fullStep(e.key === "ArrowRight" ? 1 : -1); }
+  });
+
   // ---------- Frame bar (Dessn's bar for the selected frame) ----------
   function drawFrameBar() {
     const bar = $(".cv-framebar");
@@ -4858,6 +4953,7 @@ export function studioPage(appPath, copy = null, project = "") {
     const it = cv.sel && cv.multi.size <= 1 ? itemById(cv.sel) : null;
     const show = isCanvas() && !!it && canvas.artboards.includes(it);
     bar.hidden = !show;
+    drawFullHud();
     if (!show) return;
     const playing = cv.play === it.id;
     bar.innerHTML =

@@ -1152,6 +1152,124 @@ export function studioPage(appPath, copy = null, project = "") {
   .pages .pg-all:disabled::before { content: "✓"; margin-right: 6px; color: var(--tk-c8ee6a8, #8ee6a8); }
 
   @media (prefers-color-scheme: light) { :root { --tk-fg: 0,0,0; --tk-sh: .35; --tk-float: 255,255,255; --tk-tsent: #dcfce7; --tk-c4ade80: #1b9346; --tk-c6cb8ff: #005aad; --tk-c86efac: #149944; --tk-c8ee6a8: #1f8e40; --tk-c93c5fd: #0352aa; --tk-ca3e635: #679a13; --tk-ca7f3c4: #159947; --tk-cbbf7d0: #129b42; --tk-cc4b5fd: #2705a9; --tk-cddd6fe: #2104a9; --tk-cef9a9a: #961818; --tk-cfbbf24: #aa7c03; --tk-cfca5a5: #a80606; --tk-cff8a80: #ad0e00; --tk-cffcf70: #ad7300; --tk-hi: #171717; --tk-lo: #ffffff; --tk-n111111: #f2f2f2; --tk-n141414: #f2f2f2; --tk-n171717: #f2f2f2; --tk-n191919: #f2f2f2; --tk-n1a1a1a: #f2f2f2; --tk-n1b1b1b: #ffffff; --tk-n1c1c1c: #ffffff; --tk-n1e1e1e: #ffffff; --tk-n212121: #ffffff; --tk-n262626: #f0f0f0; --tk-n2a2a2a: #f0f0f0; --tk-n2c2c2c: #f0f0f0; --tk-n3a3a3a: #e6e6e6; } }
+
+  /* ---------- Premium pass: one set of surfaces, type and controls for the canvas ---------- */
+  :root { --pm-canvas: #161616; --pm-panel: #1c1c1c; --pm-raise: #242424; --pm-line: rgba(255,255,255,.07); --pm-hover: rgba(255,255,255,.055); --pm-active: rgba(255,255,255,.09); --pm-text: rgba(255,255,255,.92); --pm-muted: rgba(255,255,255,.52); --pm-faint: rgba(255,255,255,.32); --pm-accent: #0d99ff; --pm-shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35), 0 24px 64px rgba(0,0,0,.3); }
+  @media (prefers-color-scheme: light) { :root { --pm-canvas: #f1f1ef; --pm-panel: #ffffff; --pm-raise: #ffffff; --pm-line: rgba(0,0,0,.08); --pm-hover: rgba(0,0,0,.04); --pm-active: rgba(0,0,0,.07); --pm-text: #161616; --pm-muted: rgba(0,0,0,.55); --pm-faint: rgba(0,0,0,.36); --pm-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.08), 0 24px 64px rgba(0,0,0,.08); } }
+  .studio.on-canvas, .ctx-menu, .kb-sheet, .av-sheet, .note { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif; }
+  .studio.on-canvas .viewport { background: var(--pm-canvas); }
+  .studio.on-canvas button { transition-property: background-color, color, box-shadow, scale; transition-duration: .12s; }
+  .studio.on-canvas button:active:not(:disabled) { scale: .96; }
+
+  /* Sidebar */
+  .studio.on-canvas .pages { width: 248px; padding: 0; background: var(--pm-panel); border-right: 1px solid var(--pm-line); }
+  .studio.on-canvas .pages .sb-top { padding: 10px 10px 4px; }
+  .studio.on-canvas .pages .sb-head { height: 32px; gap: 6px; margin-bottom: 8px; }
+  .studio.on-canvas .pages .sb-head b { font-size: 13px; font-weight: 600; letter-spacing: -.01em; color: var(--pm-text); }
+  .studio.on-canvas .pages .sb-head .sb-exit { width: 28px; height: 28px; border-radius: 7px; color: var(--pm-muted); background: transparent; }
+  .studio.on-canvas .pages .sb-head .sb-exit:hover { background: var(--pm-hover); color: var(--pm-text); }
+  .studio.on-canvas .sb-search { position: relative; height: 32px; padding: 0 8px 0 30px; border-radius: 8px; background: var(--pm-hover); box-shadow: inset 0 0 0 1px var(--pm-line); }
+  .studio.on-canvas .sb-search::before { content: ""; position: absolute; left: 9px; top: 50%; width: 14px; height: 14px; translate: 0 -50%; background: var(--pm-faint); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") center / contain no-repeat; }
+  .studio.on-canvas .sb-search:focus-within { box-shadow: inset 0 0 0 1px var(--pm-accent), 0 0 0 3px rgba(13,153,255,.18); }
+  .studio.on-canvas .sb-search input { font-size: 12.5px; color: var(--pm-text); }
+  .studio.on-canvas .sb-search input::placeholder { color: var(--pm-faint); }
+  .studio.on-canvas .sb-search kbd { padding: 1px 5px; border-radius: 4px; background: var(--pm-hover); color: var(--pm-faint); font: 500 10.5px -apple-system, system-ui, sans-serif; }
+  .studio.on-canvas .sb-lib { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 12px; }
+  .studio.on-canvas .sb-lib h4 { grid-column: 1 / -1; }
+  .studio.on-canvas .sb-lib button, .studio.on-canvas .sb-lib a { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 7px; color: var(--pm-text); font-size: 12.5px; font-weight: 450; opacity: .85; }
+  .studio.on-canvas .sb-lib button:hover, .studio.on-canvas .sb-lib a:hover { background: var(--pm-hover); opacity: 1; }
+  .studio.on-canvas .sb-lib [data-p]::before, .studio.on-canvas .sb-lib a::before { content: ""; flex: none; width: 14px; height: 14px; background: var(--pm-muted); -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+  .studio.on-canvas .sb-lib [data-p="gal-toggle"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l4 4-4 4-4-4zM12 13l4 4-4 4-4-4zM7 8l4 4-4 4-4-4zM17 8l4 4-4 4-4-4z'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sb-lib a { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='4'/%3E%3Ccircle cx='16' cy='16' r='4'/%3E%3Cpath d='M16 4h4v4h-4zM4 16h4v4H4z'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sb-lib [data-p*="text"], .studio.on-canvas .sb-lib [data-p*="copy"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 7V5h14v2M12 5v14M9 19h6'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sb-lib [data-p="ck-all-toggle"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .pages h4 { display: flex; justify-content: space-between; align-items: center; margin: 14px 0 4px; padding: 0 8px; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--pm-muted); }
+  .studio.on-canvas .pages h4 span { color: var(--pm-faint); font-variant-numeric: tabular-nums; }
+  .studio.on-canvas .pages .pg-body { padding: 0 10px 12px; }
+  .studio.on-canvas .pages .pg-route { position: relative; height: 28px; padding: 0 8px 0 28px; border-radius: 7px; font-size: 12.5px; font-weight: 400; color: var(--pm-text); opacity: .82; }
+  .studio.on-canvas .pages .pg-route::before { content: ""; position: absolute; left: 9px; top: 50%; width: 12px; height: 12px; translate: 0 -50%; background: var(--pm-faint); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='2.5' width='12' height='19' rx='2.5'/%3E%3Cpath d='M10.5 18.5h3'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='2.5' width='12' height='19' rx='2.5'/%3E%3Cpath d='M10.5 18.5h3'/%3E%3C/svg%3E") center / contain no-repeat; }
+  .studio.on-canvas .pages .pg-route.pg-copy::before { display: none; }
+  .studio.on-canvas .pages .pg-route.pg-copy { padding-left: 8px; }
+  .studio.on-canvas .pages .pg-route:hover { background: var(--pm-hover); opacity: 1; }
+  .studio.on-canvas .pages .pg-route.on { background: rgba(13,153,255,.14); color: var(--pm-text); opacity: 1; }
+  .studio.on-canvas .pages .pg-route.on::before { background: var(--pm-accent); }
+
+  /* Right panel */
+  .studio.on-canvas .cv-side { background: var(--pm-panel); border-left: 1px solid var(--pm-line); color: var(--pm-text); font-size: 12.5px; }
+  .studio.on-canvas .sd-zoom { height: 44px; padding: 0 10px; border-bottom: 1px solid var(--pm-line); }
+  .studio.on-canvas .sd-zoom button { height: 26px; min-width: 26px; border-radius: 6px; color: var(--pm-muted); font-variant-numeric: tabular-nums; }
+  .studio.on-canvas .sd-zoom button:hover { background: var(--pm-hover); color: var(--pm-text); }
+  .studio.on-canvas .sd-sec { padding: 14px 16px; border-bottom: 1px solid var(--pm-line); }
+  .studio.on-canvas .sd-sec.sd-grow { border-bottom: 0; }
+  .studio.on-canvas .sd-sec h5 { margin: 0 0 8px; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--pm-muted); }
+  .studio.on-canvas .sd-name { font-size: 13px; font-weight: 600; letter-spacing: -.01em; color: var(--pm-text); }
+  .studio.on-canvas .sd-meta { margin-top: 3px; font-size: 11.5px; color: var(--pm-muted); font-variant-numeric: tabular-nums; }
+  .studio.on-canvas .sd-hint { font-size: 11.5px; line-height: 1.5; color: var(--pm-faint); text-wrap: pretty; }
+  .studio.on-canvas .sd-list { display: grid; gap: 1px; margin: 0 -8px; }
+  .studio.on-canvas .sd-list button { position: relative; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px 0 30px; border-radius: 7px; background: transparent; color: var(--pm-text); font-size: 12.5px; font-weight: 450; }
+  .studio.on-canvas .sd-list button:hover { background: var(--pm-hover); }
+  .studio.on-canvas .sd-list button::before { content: ""; position: absolute; left: 9px; top: 50%; width: 14px; height: 14px; translate: 0 -50%; background: var(--pm-muted); -webkit-mask: var(--ic, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E")) center / contain no-repeat; mask: var(--ic, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E")) center / contain no-repeat; }
+  .studio.on-canvas .sd-list kbd { margin-left: auto; color: var(--pm-faint); font: 500 11px -apple-system, system-ui, sans-serif; }
+  .studio.on-canvas .sd-list [data-c="frame"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3v18M17 3v18M3 7h18M3 17h18'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sd-list [data-c="routes"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h10'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sd-list [data-c="find"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sd-list [data-c="concept"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sd-list [data-c="refresh"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sd-list [data-m="row"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h10'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sd-list [data-m="col"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h10'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sd-list [data-m="col"]::before { rotate: 90deg; }
+  .studio.on-canvas .sd-list [data-m="section"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sd-list [data-a="png-copy"], .studio.on-canvas .sd-list [data-a="png-save"] { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 3v18M17 3v18M3 7h18M3 17h18'/%3E%3C/svg%3E"); }
+  .studio.on-canvas .sd-modes { gap: 6px; }
+  .studio.on-canvas .sd-modes button, .studio.on-canvas .sd-cmp, .studio.on-canvas .sd-foot button { height: 30px; border-radius: 8px; background: var(--pm-hover); box-shadow: inset 0 0 0 1px var(--pm-line); color: var(--pm-text); font-size: 12px; font-weight: 500; }
+  .studio.on-canvas .sd-modes button:hover, .studio.on-canvas .sd-cmp:hover, .studio.on-canvas .sd-foot button:hover { background: var(--pm-active); }
+  .studio.on-canvas .sd-modes button.on { background: rgba(13,153,255,.16); box-shadow: inset 0 0 0 1px rgba(13,153,255,.45); color: var(--pm-text); }
+  .studio.on-canvas .sd-foot { padding: 12px 16px; border-top: 1px solid var(--pm-line); gap: 8px; }
+  .studio.on-canvas .sd-foot button.primary { background: var(--pm-accent); box-shadow: none; color: #fff; }
+  .studio.on-canvas .sd-foot button.primary:hover { background: #2aa5ff; }
+  .studio.on-canvas .sd-foot button.primary:disabled { opacity: .45; }
+  .studio.on-canvas .sd-foot button.danger { background: transparent; box-shadow: none; color: var(--pm-muted); }
+  .studio.on-canvas .sd-foot button.danger:hover { background: rgba(229,72,77,.12); color: #e5484d; }
+  .studio.on-canvas .sd-ask { border-radius: 10px; background: var(--pm-hover); box-shadow: inset 0 0 0 1px var(--pm-line); }
+  .studio.on-canvas .sd-ask:focus-within { box-shadow: inset 0 0 0 1px var(--pm-accent), 0 0 0 3px rgba(13,153,255,.16); }
+  .studio.on-canvas .sd-ask textarea { background: transparent; color: var(--pm-text); font-size: 12.5px; line-height: 1.5; }
+  .studio.on-canvas .sd-ask textarea::placeholder { color: var(--pm-faint); }
+  .studio.on-canvas .sd-ask button { border-radius: 7px; background: var(--pm-accent); color: #fff; font-weight: 500; }
+  .studio.on-canvas .sd-colors { gap: 6px; }
+  .studio.on-canvas .sd-colors .sw { width: 26px; height: 26px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--pm-line); }
+  .studio.on-canvas .sd-colors .sw.on { box-shadow: inset 0 0 0 1px var(--pm-line), 0 0 0 2px var(--pm-panel), 0 0 0 3.5px var(--pm-accent); }
+  .studio.on-canvas .sd-tabs { gap: 2px; padding: 2px; border-radius: 8px; background: var(--pm-hover); }
+  .studio.on-canvas .sd-tabs button { height: 26px; border-radius: 6px; color: var(--pm-muted); font-weight: 500; }
+  .studio.on-canvas .sd-tabs button.on { background: var(--pm-raise); color: var(--pm-text); box-shadow: 0 1px 2px rgba(0,0,0,.2), inset 0 0 0 1px var(--pm-line); }
+  .studio.on-canvas .ask-chips button { background: transparent; box-shadow: inset 0 0 0 1px var(--pm-line); color: var(--pm-muted); }
+  .studio.on-canvas .ask-chips button:hover { background: var(--pm-hover); color: var(--pm-text); }
+
+  /* Frames on the canvas */
+  .studio.on-canvas .cv-body { border-radius: calc(6px * var(--iz)); box-shadow: 0 0 0 calc(1px * var(--iz)) var(--pm-line), 0 calc(1px * var(--iz)) calc(3px * var(--iz)) rgba(0,0,0,.18), 0 calc(16px * var(--iz)) calc(48px * var(--iz)) rgba(0,0,0,.28); }
+  .studio.on-canvas .cv-body iframe { border-radius: inherit; }
+  .studio.on-canvas .cv-screen.is-live .cv-body { box-shadow: 0 0 0 calc(1.5px * var(--iz)) rgba(74,222,128,.6), 0 calc(16px * var(--iz)) calc(48px * var(--iz)) rgba(0,0,0,.28); }
+  .studio.on-canvas .cv-copy .cv-body { box-shadow: 0 0 0 calc(1px * var(--iz)) rgba(74,222,128,.45), 0 calc(16px * var(--iz)) calc(48px * var(--iz)) rgba(0,0,0,.28); }
+  .studio.on-canvas .cv-card.selected .cv-body { box-shadow: 0 0 0 calc(2px * var(--iz)) var(--pm-accent), 0 calc(16px * var(--iz)) calc(48px * var(--iz)) rgba(0,0,0,.3); }
+  .studio.on-canvas .cv-head { font-weight: 500; font-size: calc(12px * var(--iz)); color: rgba(var(--dot, var(--tk-fg, 255,255,255)), .55); }
+  .studio.on-canvas .cv-card:hover .cv-head, .studio.on-canvas .cv-card.selected .cv-head { color: rgba(var(--dot, var(--tk-fg, 255,255,255)), .9); }
+  .studio.on-canvas .cv-card.selected .cv-name { color: var(--pm-accent); }
+  .studio.on-canvas .cv-meta { color: rgba(var(--dot, var(--tk-fg, 255,255,255)), .32); font-size: calc(11px * var(--iz)); }
+
+  /* Floating tool bar */
+  .studio.on-canvas .cv-tools { gap: 2px; padding: 5px; border-radius: 14px; background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); }
+  .studio.on-canvas .cv-tools button { width: 34px; height: 34px; border-radius: 9px; color: var(--pm-muted); background: transparent; }
+  .studio.on-canvas .cv-tools button:hover { background: var(--pm-hover); color: var(--pm-text); }
+  .studio.on-canvas .cv-tools button.on { background: var(--pm-accent); color: #fff; }
+  .studio.on-canvas .cv-tools svg { width: 18px; height: 18px; stroke-width: 1.7; }
+  .studio.on-canvas .cv-tools i { width: 1px; height: 18px; margin: 0 4px; background: var(--pm-line); }
+
+  /* Menus, sheets and toasts */
+  .ctx-menu { padding: 5px; border-radius: 11px; background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); color: var(--pm-text); }
+  .ctx-menu button { height: 28px; border-radius: 6px; font-size: 12.5px; }
+  .ctx-menu hr { border-top-color: var(--pm-line); }
+  .kb-card, .av-card { background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); color: var(--pm-text); }
+  .kb-sheet, .av-sheet { background: rgba(0,0,0,.35); backdrop-filter: blur(2px); }
+  body:has(.studio.on-canvas) .note { border: 0; border-radius: 10px; background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); color: var(--pm-text); font-size: 12.5px; }
   :root { color-scheme: light dark; }
 </style>
 </head>
@@ -1938,6 +2056,7 @@ export function studioPage(appPath, copy = null, project = "") {
       (data.routes.length ? '<div class="pg-list">' + data.routes.map((r) => '<button class="pg-route' + (have.has(r.path) ? " have" : "") + '" data-path="' + esc(r.path) + '"' + (r.params ? ' data-params="1" title="Has a parameter: click to give it a value"' : have.has(r.path) ? ' title="Already a screen: click to add another"' : "") + ">" + (data.pending.includes(r.path) ? "<i title='Has pending tweaks'></i>" : "") + '<span class="path">' + esc(r.path) + "</span>" + (have.has(r.path) ? '<span class="src tick">✓</span>' : "") + '<span class="src">' + (r.params ? "needs value" : esc(r.source)) + "</span></button>").join("") + "</div>" : '<div class="pages-empty">No routes found. If the app switches screens without URLs, use Find screens.</div>');
     // On the canvas a pick flies to the screen's card (double-click or Enter opens it); on a screen it switches screens.
     sbFilter();
+    sbSync(false);
     for (const b of box.querySelectorAll("button[data-copy]")) {
       b.addEventListener("click", () => { if (!isCanvas()) setMode("canvas"); cvSelect(b.dataset.copy); cvFlyTo(itemById(b.dataset.copy)); loadPages(); });
       b.addEventListener("dblclick", () => cpOpen(itemById(b.dataset.copy)));
@@ -2818,7 +2937,18 @@ export function studioPage(appPath, copy = null, project = "") {
     cv.sel = id;
     for (const [cid, c] of cv.cards) c.el.classList.toggle("selected", cv.multi.has(cid) || cid === id);
     viewport.classList.toggle("multi", cv.multi.size > 1);
+    sbSync(true);
     renderSide();
+  }
+  // The sidebar follows the selection, as Dessn's layers list does.
+  function sbSync(scroll) {
+    if (!isCanvas() || !cv.multi) return;
+    for (const b of document.querySelectorAll(".pages .pg-route")) {
+      const rid = b.dataset.screen || b.dataset.copy;
+      const on = !!rid && (cv.multi.has(rid) || rid === cv.sel);
+      b.classList.toggle("on", on);
+      if (scroll && on && rid === cv.sel) b.scrollIntoView({ block: "nearest" });
+    }
   }
   // Several selected (⇧-click, or drag a box on empty canvas): they move and delete together.
   function cvMultiSet(ids) {
@@ -2949,7 +3079,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (card.kind === "copy") return fillCopy(card, it);
     if (card.kind === "screen") {
       // A screen with copies made from it shows your app live (it changes when a copy is applied); the rest are pictures.
-      const live = cv.copies.some((c) => c.from === it.id) || (cv.wasLive && cv.wasLive.has(it.id)); // stays live after its copy is applied, to watch it change
+      const live = cv.copies.some((c) => c.from === it.id) || !!(cv.wasLive && cv.wasLive.has(it.id)); // stays live after its copy is applied, to watch it change
       card.el.classList.toggle("is-live", live);
       card.el.querySelector(".cv-name").textContent = it.name || it.url;
       card.el.querySelector(".cv-meta").innerHTML = (live ? '<span class="cv-live-tag">Live</span>' : "") + r.w + "×" + r.h;
@@ -3610,7 +3740,7 @@ export function studioPage(appPath, copy = null, project = "") {
     box.querySelector(".sd-name").textContent = it.name || it.url;
     if (kind === "screen") {
       const [w, h] = size(it);
-      const live = cv.copies.some((c) => c.from === it.id) || (cv.wasLive && cv.wasLive.has(it.id));
+      const live = cv.copies.some((c) => c.from === it.id) || !!(cv.wasLive && cv.wasLive.has(it.id));
       box.querySelector(".sd-meta").textContent = w + "×" + h + " · " + (live ? "live" : "picture") + " · " + (it.url || "/");
       const pb = box.querySelector('[data-a="point"]');
       if (pb) pb.classList.toggle("on", cvTool === "point");

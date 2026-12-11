@@ -1393,6 +1393,7 @@ export function studioPage(appPath, copy = null, project = "") {
   .th-new .th-at-list button.on span, .th-new .th-at-list button:hover span { color: rgba(255,255,255,.75); }
   .th-new .th-foot .th-send { margin-left: auto; }
   .th-new .th-foot .th-send:disabled { opacity: .4; cursor: default; }
+  .cv-snap { position: absolute; z-index: 40; background: #f24e6b; pointer-events: none; }
   .th-row .th-dot.th-s-running ~ .th-at, .th-row .th-dot.th-s-waiting ~ .th-at { color: var(--pm-accent, #0d99ff); }
   /* Menus, sheets and toasts */
   .ctx-menu { padding: 5px; border-radius: 11px; background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); color: var(--pm-text); }
@@ -3277,6 +3278,45 @@ export function studioPage(appPath, copy = null, project = "") {
     select(a.id);
     setMode("focus", a.id);
   }
+  // Smart guides, as in Dessn and Figma: frames being moved line up with other frames' edges and centres.
+  const movedBox = (group, dx, dy) => {
+    const rs = group.map(([g, gx, gy]) => { const r = itemRect(g); return { x: gx + dx, y: gy + dy, w: r.w, h: r.h }; });
+    const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
+    return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
+  };
+  const snapOthers = (group) => { const ids = new Set(group.map(([g]) => g.id)); return [...canvas.artboards, ...cvVariants(), ...cv.copies].filter((x) => !ids.has(x.id) && cv.cards.has(x.id)).map(itemRect); };
+  const xs = (r) => [r.x, r.x + r.w / 2, r.x + r.w], ys = (r) => [r.y, r.y + r.h / 2, r.y + r.h];
+  function snapMove(group, dx, dy) {
+    const box = movedBox(group, dx, dy), tol = 6 / cam.z;
+    let bx = null, by = null;
+    for (const o of snapOthers(group)) {
+      for (const a of xs(box)) for (const b of xs(o)) { const d = b - a; if (Math.abs(d) <= tol && (!bx || Math.abs(d) < Math.abs(bx.d))) bx = { d, at: b }; }
+      for (const a of ys(box)) for (const b of ys(o)) { const d = b - a; if (Math.abs(d) <= tol && (!by || Math.abs(d) < Math.abs(by.d))) by = { d, at: b }; }
+    }
+    return { bx, by };
+  }
+  function snapDraw(group, dx, dy, sn) {
+    if (!cv.layer) return;
+    for (const l of cv.layer.querySelectorAll(".cv-snap")) l.remove();
+    if (!group || !sn || !(sn.bx || sn.by)) return;
+    const box = movedBox(group, dx, dy), others = snapOthers(group), t = 1 / cam.z;
+    const line = (x, y, w, h) => cv.layer.append(Object.assign(document.createElement("div"), { className: "cv-snap", style: "left:" + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px" }));
+    // A line for every edge or centre now lined up (left and centre can both match), across all the frames on it.
+    if (sn.bx) for (const at of xs(box)) {
+      const on = others.filter((o) => xs(o).some((v) => Math.abs(v - at) < 0.5));
+      if (!on.length) continue;
+      on.push(box);
+      const top = Math.min(...on.map((r) => r.y)), bot = Math.max(...on.map((r) => r.y + r.h));
+      line(at - t / 2, top - 16, t, bot - top + 32);
+    }
+    if (sn.by) for (const at of ys(box)) {
+      const on = others.filter((o) => ys(o).some((v) => Math.abs(v - at) < 0.5));
+      if (!on.length) continue;
+      on.push(box);
+      const l = Math.min(...on.map((r) => r.x)), r = Math.max(...on.map((r) => r.x + r.w));
+      line(l - 16, at - t / 2, r - l + 32, t);
+    }
+  }
   function makeCard(kind, it) {
     const el = document.createElement("div");
     el.className = "cv-card cv-" + kind;
@@ -3299,8 +3339,12 @@ export function studioPage(appPath, copy = null, project = "") {
       const head = e.currentTarget;
       head.setPointerCapture(e.pointerId);
       const move = (ev) => {
-        const dx = Math.round((start.ix + (ev.clientX - start.x) / cam.z) / 8) * 8 - start.ix;
-        const dy = Math.round((start.iy + (ev.clientY - start.y) / cam.z) / 8) * 8 - start.iy;
+        const rx = (ev.clientX - start.x) / cam.z, ry = (ev.clientY - start.y) / cam.z;
+        // Smart guides: snap to another frame's edge or centre when close; otherwise the 8px grid. ⌃ skips snapping.
+        const sn = ev.ctrlKey ? {} : snapMove(group, rx, ry);
+        const dx = sn.bx ? rx + sn.bx.d : Math.round((start.ix + rx) / 8) * 8 - start.ix;
+        const dy = sn.by ? ry + sn.by.d : Math.round((start.iy + ry) / 8) * 8 - start.iy;
+        snapDraw(group, dx, dy, sn);
         for (const [g, gx, gy] of group) {
           g.x = gx + dx; g.y = gy + dy;
           const c = cv.cards.get(g.id);
@@ -3312,6 +3356,8 @@ export function studioPage(appPath, copy = null, project = "") {
       const up = () => {
         head.removeEventListener("pointermove", move);
         head.removeEventListener("pointerup", up);
+        snapDraw();
+        for (const [g] of group) { g.x = Math.round(g.x); g.y = Math.round(g.y); }
         save();
         for (const [g] of group) if (cv.copies.includes(g)) cpCall("PATCH", "/__ui-tweaks/copies/" + g.id, { x: g.x, y: g.y }).catch(() => {}).finally(() => { g.dragging = false; });
       };

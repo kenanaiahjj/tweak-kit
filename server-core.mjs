@@ -959,6 +959,19 @@ export function studioPage(appPath, copy = null, project = "") {
   .cv-texts { z-index: 100000; }
   .ins-layer { position: absolute; inset: 0; pointer-events: none; z-index: 25; overflow: hidden; }
   .ins-layer > div { position: absolute; box-sizing: border-box; }
+  .pt-box { box-shadow: inset 0 0 0 2px #a78bfa; background: rgba(167,139,250,.08); border-radius: 2px; }
+  .pt-hover { box-shadow: inset 0 0 0 1.5px #a78bfa; }
+  .pt-num { width: 18px; height: 18px; border-radius: 9px; background: #a78bfa; color: #fff; font: 700 10px/18px system-ui, -apple-system, sans-serif; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  .viewport[data-tool="point"], .viewport[data-tool="point"] .cv-card { cursor: default; }
+  .viewport[data-tool="point"] .cv-actions { display: none !important; }
+  .sd-points { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+  .sd-points .sd-hint { margin: 0; }
+  .sd-pt { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 22px; padding: 0 2px 0 3px; border-radius: 11px; background: rgba(167,139,250,.16); color: rgba(var(--tk-fg, 255,255,255),.9); font-size: 11px; }
+  .sd-pt i { flex: none; width: 16px; height: 16px; border-radius: 8px; background: #a78bfa; color: #fff; font: 700 9px/16px system-ui, sans-serif; font-style: normal; text-align: center; }
+  .sd-pt button { flex: none; width: 18px; height: 18px; border: 0; border-radius: 9px; background: none; color: inherit; opacity: .6; cursor: pointer; padding: 0; }
+  .sd-pt button:hover { opacity: 1; background: rgba(var(--tk-fg, 255,255,255),.1); }
+  .sd-modes button.on { background: rgba(167,139,250,.22); }
+  .sd-modes kbd { opacity: .5; font: inherit; font-size: 10px; margin-left: 2px; }
   .ins-hover { box-shadow: inset 0 0 0 1px #0d99ff; }
   .ins-pin { box-shadow: inset 0 0 0 1.5px #0d99ff; }
   .ins-pad { border-style: solid; border-color: rgba(98, 196, 98, .32); }
@@ -3391,6 +3404,8 @@ export function studioPage(appPath, copy = null, project = "") {
   }
   async function sideSend(it, kind, text) {
     if (!text) return;
+    const parts = kind === "screen" ? pointsText(it.id) : "";
+    if (parts) { text += parts; cv.points = []; if (cvTool === "point") setTool("select"); insDraw(); }
     if (kind === "copy") {
       try {
         await cpCall("POST", "/__ui-tweaks/ask", { kind: "edit", instruction: text, dir: it.dir, page: { url: it.path } });
@@ -3432,7 +3447,7 @@ export function studioPage(appPath, copy = null, project = "") {
           '<div class="sd-sec sd-grow"><h5>Versions</h5><div class="sd-versions"></div></div></div>' +
           '<div class="sd-pane" data-pane="code" hidden><div class="sd-sec sd-grow sd-code"></div></div>' +
           '<div class="sd-foot"><span class="sd-count"></span><button class="danger" data-a="delete" title="Delete the copy and its branch">Delete</button><button class="primary" data-a="apply" title="Put what changed into your app (the live screen updates); it’s kept on its branch too">Apply to app</button></div>'
-        : '<div class="sd-sec"><div class="sd-head"><b class="sd-name"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="open" title="Work on it at full size (or double-click it)">Open</button><button data-a="dup" title="A real copy of your app to change (or Option-drag the screen)">Duplicate</button></div><button class="sd-cmp" data-a="versions" title="Open this screen beside another branch or commit, side by side">⑂ Compare versions…</button></div>' +
+        : '<div class="sd-sec"><div class="sd-head"><b class="sd-name"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="open" title="Work on it at full size (or double-click it)">Open</button><button data-a="dup" title="A real copy of your app to change (or Option-drag the screen)">Duplicate</button><button data-a="point" title="Point at parts of the screen to ask Claude about (E)">Select <kbd>E</kbd></button></div><button class="sd-cmp" data-a="versions" title="Open this screen beside another branch or commit, side by side">⑂ Compare versions…</button></div>' +
           '<div class="sd-sec sd-frame"><h5>Frame</h5><select class="sd-dev"></select><div class="sd-xy"><label>X<input data-k="x" inputmode="numeric"></label><label>Y<input data-k="y" inputmode="numeric"></label></div></div>' +
           '<div class="sd-sec"><h5>Export</h5><div class="sd-list"><button data-a="png-copy">Copy as PNG<kbd>⇧⌘C</kbd></button><button data-a="png-save">Export PNG @2×</button></div></div>' +
           '<div class="sd-sec"><h5>Ask Claude</h5><div class="sd-ask"><textarea placeholder="Ask Claude to change this screen…"></textarea><button title="Send (⌘↵)">Ask ⌘↵</button></div><div class="sd-hint">Claude works on a copy of the screen, live beside it: your app only changes when you apply the copy.</div></div>';
@@ -3467,6 +3482,7 @@ export function studioPage(appPath, copy = null, project = "") {
         if (a === "open") cvOpen(cur);
         if (a === "dup") cpDuplicate(cur);
         if (a === "versions") return compareVersions(cur);
+        if (a === "point") return setTool(cvTool === "point" ? "select" : "point");
         if (a === "png-copy") return exportPng(cur, "copy");
         if (a === "png-save") return exportPng(cur, "download");
         renderSide();
@@ -3512,6 +3528,19 @@ export function studioPage(appPath, copy = null, project = "") {
       const [w, h] = size(it);
       const live = cv.copies.some((c) => c.from === it.id) || (cv.wasLive && cv.wasLive.has(it.id));
       box.querySelector(".sd-meta").textContent = w + "×" + h + " · " + (live ? "live" : "picture") + " · " + (it.url || "/");
+      const pb = box.querySelector('[data-a="point"]');
+      if (pb) pb.classList.toggle("on", cvTool === "point");
+      const pts = (cv.points || []).filter((p) => p.id === it.id);
+      const psig = pts.map((p) => p.long).join("|") + cvTool;
+      if (side.points !== psig) {
+        side.points = psig;
+        let list = box.querySelector(".sd-points");
+        if (!list) { list = Object.assign(document.createElement("div"), { className: "sd-points" }); box.querySelector(".sd-ask").before(list); }
+        list.innerHTML = pts.length ? pts.map((p, i) => '<span class="sd-pt" title="' + esc(p.long) + '"><i>' + (i + 1) + "</i>" + esc(p.short) + '<button data-i="' + i + '" title="Remove">×</button></span>').join("") : cvTool === "point" ? '<div class="sd-hint">Click parts of the screen to point at them (click again to drop one), then ask Claude below.</div>' : "";
+        for (const b of list.querySelectorAll("button[data-i]")) b.addEventListener("click", () => { cv.points.splice(Number(b.dataset.i), 1); side.points = null; renderSide(); insDraw(); });
+        const ta = box.querySelector(".sd-ask textarea");
+        if (ta) ta.placeholder = pts.length ? "Ask Claude about " + (pts.length === 1 ? "this part" : "these " + pts.length + " parts") + "…" : "Ask Claude to change this screen…";
+      }
       for (const inp of box.querySelectorAll(".sd-xy input")) if (document.activeElement !== inp) inp.value = it[inp.dataset.k];
       const dev = box.querySelector(".sd-dev");
       if (dev && dev.value !== it.device && BY_ID[it.device]) dev.value = it.device;
@@ -3992,10 +4021,19 @@ export function studioPage(appPath, copy = null, project = "") {
   }
   function insDraw() {
     if (!ins.layer) { ins.layer = Object.assign(document.createElement("div"), { className: "ins-layer" }); viewport.append(ins.layer); }
-    const on = cvTool === "inspect" && isCanvas();
+    const pointing = cvTool === "point", pts = (cv.points || []).filter((p) => p.el.isConnected);
+    const on = isCanvas() && (cvTool === "inspect" || pointing || pts.length > 0);
     ins.layer.hidden = !on;
     if (!on) return;
     let html = "";
+    if (cvTool !== "inspect") {
+      // Select (E): the parts you've pointed at, numbered, and the one under the pointer.
+      pts.forEach((p, i) => { const b = insBox(p); if (b) html += '<div class="pt-box" style="left:' + b.x + "px;top:" + b.y + "px;width:" + b.w + "px;height:" + b.h + 'px"></div><div class="pt-num" style="left:' + (b.x - 9) + "px;top:" + (b.y - 9) + 'px">' + (i + 1) + "</div>"; });
+      const hb = pointing && insBox(ins.hover);
+      if (hb && !pts.some((p) => p.el === ins.hover.el)) html += '<div class="pt-hover" style="left:' + hb.x + "px;top:" + hb.y + "px;width:" + hb.w + "px;height:" + hb.h + 'px"></div>';
+      ins.layer.innerHTML = html;
+      return;
+    }
     const box = (b, cls) => '<div class="' + cls + '" style="left:' + b.x + "px;top:" + b.y + "px;width:" + b.w + "px;height:" + b.h + 'px"></div>';
     const label = (x, y, text, cls) => '<div class="ins-tag ' + (cls || "") + '" style="left:' + x + "px;top:" + y + 'px">' + esc(text) + "</div>";
     const px = (v) => Math.round(v * 10) / 10;
@@ -4038,13 +4076,53 @@ export function studioPage(appPath, copy = null, project = "") {
     ins.layer.innerHTML = html;
   }
   viewport.addEventListener("pointermove", (e) => {
-    if (cvTool !== "inspect" || !isCanvas() || hand) return;
+    if ((cvTool !== "inspect" && cvTool !== "point") || !isCanvas() || hand) return;
     const t = insAt(e);
     ins.hover = t && t.el ? t : null;
     viewport.classList.toggle("ins-nope", !!(t && !t.doc));
     insDraw();
   });
-  viewport.addEventListener("pointerleave", () => { if (cvTool === "inspect") { ins.hover = null; insDraw(); } });
+  viewport.addEventListener("pointerleave", () => { if (cvTool === "inspect" || cvTool === "point") { ins.hover = null; insDraw(); } });
+  // ---------- Select (E): point at parts of a screen, then ask Claude about them ----------
+  function describePart(el) {
+    const txt = (el.innerText || el.getAttribute("aria-label") || el.getAttribute("alt") || "").trim().replace(/\\s+/g, " ");
+    const cls = typeof el.className === "string" ? el.className.trim().split(/\\s+/).filter(Boolean).slice(0, 3) : [];
+    const path = [];
+    for (let n = el.parentElement, i = 0; n && n.tagName !== "BODY" && i < 3; n = n.parentElement, i++) {
+      const c = typeof n.className === "string" && n.className.trim() ? "." + n.className.trim().split(/\\s+/)[0] : "";
+      path.unshift(n.tagName.toLowerCase() + c);
+    }
+    let source = "";
+    try {
+      const key = Object.keys(el).find((k) => k.startsWith("__reactFiber"));
+      for (let f = key && el[key], i = 0; f && i < 6; f = f.return, i++) if (f._debugSource) { source = f._debugSource.fileName.replace(/^.*\\/src\\//, "src/") + ":" + f._debugSource.lineNumber; break; }
+    } catch {}
+    const r = el.getBoundingClientRect();
+    const tag = el.tagName.toLowerCase() + (cls.length ? "." + cls.join(".") : "");
+    return {
+      short: (txt ? "“" + (txt.length > 28 ? txt.slice(0, 27) + "…" : txt) + "”" : tag),
+      long: tag + (txt ? " with the text “" + (txt.length > 80 ? txt.slice(0, 79) + "…" : txt) + "”" : "") + (path.length ? ", inside " + path.join(" > ") : "") + ", at " + Math.round(r.left) + "," + Math.round(r.top) + " (" + Math.round(r.width) + "×" + Math.round(r.height) + ")" + (source ? ", drawn in " + source : ""),
+    };
+  }
+  function pointPick(e) {
+    const t = insAt(e);
+    if (t && !t.doc) return note("A copy runs on its own server: open it with Edit and select layers there.");
+    if (!t || !t.el) return;
+    const frame = itemById(t.id);
+    if (!frame || !canvas.artboards.includes(frame)) return note("Point at parts of your app's screens.");
+    cv.points = (cv.points || []).filter((p) => p.id === t.id); // one screen at a time
+    const at = cv.points.findIndex((p) => p.el === t.el);
+    if (at >= 0) cv.points.splice(at, 1);
+    else cv.points.push({ ...t, ...describePart(t.el) });
+    if (cv.sel !== t.id) cvSelect(t.id);
+    else { side.points = null; renderSide(); }
+    insDraw();
+  }
+  function pointsText(id) {
+    const pts = (cv.points || []).filter((p) => p.id === id);
+    if (!pts.length) return "";
+    return "\\n\\nThe parts of the screen I'm pointing at:\\n" + pts.map((p, i) => i + 1 + ". " + p.long).join("\\n");
+  }
   function insPick(e) {
     const t = insAt(e);
     if (t && !t.doc) return note("Copies run on their own server: open the copy (Edit) and hold ⌥ over a layer to measure it.");
@@ -4102,6 +4180,7 @@ export function studioPage(appPath, copy = null, project = "") {
   function setTool(t) {
     const was = cvTool;
     cvTool = t;
+    if (was === "point" || t === "point") { ins.hover = null; insDraw(); side.points = null; renderSide(); }
     if (was === "inspect" || t === "inspect") { ins.pin = ins.hover = null; viewport.classList.remove("ins-nope"); insDraw(); side.key = null; renderSide(); }
     toolHand = t === "hand";
     setHand(toolHand);
@@ -4115,6 +4194,7 @@ export function studioPage(appPath, copy = null, project = "") {
     const hit = e.target.closest && e.target.closest(".cv-user .hit");
     if (hit && cvTool === "select") { e.stopPropagation(); return noteSelect(hit.dataset.id); }
     if (cvTool === "inspect") { e.stopPropagation(); e.preventDefault(); return insPick(e); }
+    if (cvTool === "point") { if (e.target.closest(".cv-head")) return; e.stopPropagation(); e.preventDefault(); return pointPick(e); }
     if (!/^(text|section|arrow)$/.test(cvTool)) {
       if (cv.note && !e.target.closest(".cv-sec, .cv-text")) noteSelect(null);
       return;
@@ -4230,10 +4310,12 @@ export function studioPage(appPath, copy = null, project = "") {
     if ((e.key === "]" || e.key === "[") && cv.sel) { const it = itemById(cv.sel); if (it && !cv.copies.includes(it)) cvOrder(it, e.key === "]" ? 1 : -1); }
     if ((e.key === "t" || e.key === "T") && !e.shiftKey) setTool("text");
     if (e.shiftKey && e.code === "KeyS") { e.preventDefault(); setTool("section"); }
+    if (!e.shiftKey && (e.key === "e" || e.key === "E") && (cvTool === "point" || canvas.artboards.some((a) => a.id === cv.sel))) { e.preventDefault(); setTool(cvTool === "point" ? "select" : "point"); }
     if (e.shiftKey && e.code === "KeyD") { e.preventDefault(); setTool(cvTool === "inspect" ? "select" : "inspect"); }
     if (e.shiftKey && e.code === "KeyL") { e.preventDefault(); setTool("arrow"); }
     if (e.key === "Escape" && cvTool === "inspect" && ins.pin) { ins.pin = null; insDraw(); renderSide(); }
     else if (e.key === "Escape" && cvTool !== "select" && cvTool !== "hand") setTool("select");
+    else if (e.key === "Escape" && (cv.points || []).length) { cv.points = []; side.points = null; renderSide(); insDraw(); }
     else if (e.key === "Escape" && cvMultiOn()) cvSelect(null);
     if (e.key === "i" || e.key === "I") pickBoardImage();
     if (e.key === "h" || e.key === "H") setTool("hand");
@@ -4345,7 +4427,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);

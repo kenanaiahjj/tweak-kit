@@ -1367,6 +1367,32 @@ export function studioPage(appPath, copy = null, project = "") {
   .th-pop .th-note { margin-top: 12px; padding: 8px 10px; border-radius: 8px; background: rgba(13,153,255,.1); color: var(--pm-muted, rgba(255,255,255,.7)); font-size: 12px; }
   .th-pop .th-foot .th-cancel { color: #ff6b70; }
   .th-pop .th-foot .th-cancel:hover { background: rgba(229,72,77,.14); }
+  .studio.on-canvas .pages h4.th-h { justify-content: flex-start; gap: 6px; }
+  .studio.on-canvas .pages h4.th-h span { margin-right: auto; }
+  .pages .th-add { position: relative; width: 20px; height: 20px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--pm-muted, rgba(255,255,255,.55)); cursor: pointer; transition-property: background-color, color, scale; transition-duration: .12s; }
+  .pages .th-add::before, .pages .th-add::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 1.5px; border-radius: 1px; background: currentColor; translate: -50% -50%; }
+  .pages .th-add::after { rotate: 90deg; }
+  .pages .th-add:hover { background: var(--pm-hover, rgba(255,255,255,.08)); color: var(--pm-text, #fff); }
+  .pages .th-add:active { scale: .96; }
+  .pages .th-empty { color: var(--pm-faint, rgba(255,255,255,.4)); }
+  .th-new .th-field { border-radius: 10px; background: var(--pm-hover, rgba(255,255,255,.05)); box-shadow: inset 0 0 0 1px var(--pm-line, rgba(255,255,255,.08)); transition-property: box-shadow; transition-duration: .12s; }
+  .th-new .th-field:focus-within { box-shadow: inset 0 0 0 1px var(--pm-accent, #0d99ff), 0 0 0 3px rgba(13,153,255,.18); }
+  .th-new textarea { display: block; width: 100%; box-sizing: border-box; min-height: 68px; max-height: 220px; padding: 10px 12px; border: 0; outline: 0; resize: vertical; background: transparent; color: var(--pm-text, #fff); font: inherit; field-sizing: content; }
+  .th-new textarea::placeholder { color: var(--pm-faint, rgba(255,255,255,.4)); }
+  .th-new .th-chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 8px 0; }
+  .th-new .th-chips[hidden] { display: none; }
+  .th-new .th-chip { display: inline-flex; align-items: center; gap: 2px; height: 22px; padding: 0 2px 0 8px; border-radius: 6px; background: rgba(13,153,255,.14); color: #8cc8ff; font-size: 11.5px; font-weight: 500; }
+  .th-new .th-chip button { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; font: inherit; cursor: pointer; opacity: .7; }
+  .th-new .th-chip button:hover { opacity: 1; background: rgba(13,153,255,.2); }
+  .th-new .th-at-list { margin-top: 6px; padding: 4px; border-radius: 10px; background: var(--pm-panel, #1c1c1c); box-shadow: 0 0 0 1px var(--pm-line, rgba(255,255,255,.08)); }
+  .th-new .th-at-list[hidden] { display: none; }
+  .th-new .th-at-list button { display: flex; align-items: baseline; gap: 8px; width: 100%; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--pm-text, #fff); font: inherit; text-align: left; cursor: pointer; }
+  .th-new .th-at-list button b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .th-new .th-at-list button span { margin-left: auto; flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pm-faint, rgba(255,255,255,.4)); font-size: 11px; }
+  .th-new .th-at-list button.on, .th-new .th-at-list button:hover { background: var(--pm-accent, #0d99ff); }
+  .th-new .th-at-list button.on span, .th-new .th-at-list button:hover span { color: rgba(255,255,255,.75); }
+  .th-new .th-foot .th-send { margin-left: auto; }
+  .th-new .th-foot .th-send:disabled { opacity: .4; cursor: default; }
   .th-row .th-dot.th-s-running ~ .th-at, .th-row .th-dot.th-s-waiting ~ .th-at { color: var(--pm-accent, #0d99ff); }
   /* Menus, sheets and toasts */
   .ctx-menu { padding: 5px; border-radius: 11px; background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); color: var(--pm-text); }
@@ -2155,7 +2181,8 @@ export function studioPage(appPath, copy = null, project = "") {
   function threadsHtml() {
     const list = th.all ? th.asks : th.asks.slice(0, 5);
     const busy = th.asks.filter((a) => a.status === "waiting" || a.status === "running").length;
-    return "<h4>Threads <span>" + (busy ? busy + " working" : th.asks.length) + "</span></h4>" + '<div class="pg-list th-list">' +
+    return '<h4 class="th-h">Threads <span>' + (busy ? busy + " working" : th.asks.length || "") + '</span><button class="th-add" title="New thread: ask Claude about the project (⌘↵ with nothing selected)" aria-label="New thread"></button></h4>' + '<div class="pg-list th-list">' +
+      (th.asks.length ? "" : '<button class="th-more th-empty">Ask Claude about this project…</button>') +
       list.map((a) => '<button class="pg-route th-row" data-thread="' + esc(a.id) + '" title="' + esc((a.instruction || "").slice(0, 300)) + '"><i class="th-dot th-s-' + esc(a.status || "") + '"></i><span class="name">' + esc(threadTitle(a)) + '</span><span class="th-at">' + esc(a.status === "running" ? "working" : a.status === "waiting" ? "queued" : thAgo(a.at)) + "</span></button>").join("") +
       (th.asks.length > 5 ? '<button class="th-more">' + (th.all ? "Show fewer" : "Show all " + th.asks.length) + "</button>" : "") + "</div>";
   }
@@ -2209,6 +2236,90 @@ export function studioPage(appPath, copy = null, project = "") {
     pop.style.left = r.right + 10 + "px";
     pop.style.top = Math.max(8, Math.min(r.top - 8, innerHeight - pop.offsetHeight - 8)) + "px";
   }
+  // New thread (Dessn's composer): ask Claude about the project rather than one frame. The selected
+  // screen or copy comes along; @ points at others. Claude answers in the Claude Code session with the mod.
+  function threadNew(anchor) {
+    if ($(".th-pop")) $(".th-pop").hidden = true;
+    th.open = null;
+    let box = $(".th-new");
+    if (!box) {
+      box = Object.assign(document.createElement("div"), { className: "th-pop th-new" });
+      document.body.append(box);
+      addEventListener("pointerdown", (e) => { if (!box.hidden && !e.target.closest(".th-new, .th-add, .th-empty")) box.hidden = true; }, true);
+    }
+    const pickable = () => [...canvas.artboards, ...cv.copies];
+    const label = (x) => x.name || x.url || "screen";
+    const cur = cv.sel ? itemById(cv.sel) : null;
+    const on = [];
+    if (cur && pickable().includes(cur)) on.push(cur.id);
+    box.innerHTML = '<div class="th-head"><b>New thread</b><span>Claude answers in Claude Code</span></div>' +
+      '<div class="th-field"><div class="th-chips"></div><textarea rows="3" placeholder="Ask Claude about this project. Type @ to point at a screen."></textarea></div>' +
+      '<div class="th-at-list" hidden></div>' +
+      '<div class="th-foot"><span class="th-page">↵ send · ⇧↵ new line</span><button class="th-send th-go" disabled>Send</button></div>';
+    const ta = box.querySelector("textarea"), chips = box.querySelector(".th-chips"), list = box.querySelector(".th-at-list"), go = box.querySelector(".th-send");
+    let hits = [], hi = 0, q = null;
+    const drawChips = () => {
+      chips.innerHTML = on.map((id) => { const x = itemById(id); return x ? '<span class="th-chip" data-id="' + esc(id) + '">' + (cv.copies.includes(x) ? "Copy · " : "") + esc(label(x)) + '<button aria-label="Remove">×</button></span>' : ""; }).join("");
+      chips.hidden = !on.length;
+      for (const b of chips.querySelectorAll("button")) b.addEventListener("click", () => { on.splice(on.indexOf(b.parentNode.dataset.id), 1); drawChips(); ta.focus(); });
+    };
+    const drawList = () => {
+      list.hidden = !hits.length;
+      list.innerHTML = hits.map((x, i) => '<button class="' + (i === hi ? "on" : "") + '" data-id="' + esc(x.id) + '"><b>' + esc(label(x)) + "</b><span>" + esc(cv.copies.includes(x) ? "copy · " + (x.branch || "") : (x.url || "/")) + "</span></button>").join("");
+      for (const b of list.querySelectorAll("button")) b.addEventListener("pointerdown", (e) => { e.preventDefault(); pick(itemById(b.dataset.id)); });
+    };
+    const mention = () => {
+      const before = ta.value.slice(0, ta.selectionStart);
+      const m = before.match(/(^|[ \\n])@([^@\\n]{0,30})$/);
+      q = m ? m[2] : null;
+      hits = q === null ? [] : pickable().filter((x) => label(x).toLowerCase().includes(q.toLowerCase().trim())).slice(0, 6);
+      hi = 0;
+      drawList();
+    };
+    const pick = (x) => {
+      if (!x) return;
+      const at = ta.selectionStart, start = at - q.length - 1;
+      ta.value = ta.value.slice(0, start) + "@" + label(x) + " " + ta.value.slice(at);
+      ta.selectionStart = ta.selectionEnd = start + label(x).length + 2;
+      if (!on.includes(x.id)) on.push(x.id);
+      hits = []; drawList(); drawChips(); ta.focus();
+    };
+    const send = async () => {
+      const text = ta.value.trim();
+      if (!text) return;
+      go.disabled = true;
+      const items = on.map(itemById).filter(Boolean);
+      const copy = items.find((x) => cv.copies.includes(x));
+      const about = items.filter((x) => x !== copy).map((x) => "“" + label(x) + "” (" + (x.url || "/") + ")");
+      const instruction = text + (about.length ? "\\n\\nScreens this is about, as they’re named on the studio canvas: " + about.join("; ") + "." : "");
+      try {
+        const body = copy ? { kind: "edit", instruction, dir: copy.dir, page: { url: copy.path } } : { kind: "edit", instruction, page: { url: (items[0] && items[0].url) || "/" } };
+        const out = await cpCall("POST", "/__ui-tweaks/ask", body);
+        box.hidden = true;
+        note("Sent to Claude" + (copy ? " (on " + label(copy) + ")" : "") + ". It’s under Threads.");
+        await loadPages();
+        const id = out && out.ask && out.ask.id;
+        const row = id && document.querySelector('.th-row[data-thread="' + CSS.escape(id) + '"]');
+        if (row) threadOpen(id, row);
+      } catch (e) { go.disabled = false; note("Couldn't ask Claude: " + e.message); }
+    };
+    ta.addEventListener("input", () => { go.disabled = !ta.value.trim(); mention(); });
+    ta.addEventListener("click", mention);
+    ta.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (hits.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); hi = (hi + (e.key === "ArrowDown" ? 1 : hits.length - 1)) % hits.length; return drawList(); }
+      if (hits.length && (e.key === "Enter" || e.key === "Tab")) { e.preventDefault(); return pick(hits[hi]); }
+      if (e.key === "Escape") { e.preventDefault(); if (hits.length) { hits = []; return drawList(); } box.hidden = true; return; }
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+    });
+    go.addEventListener("click", send);
+    drawChips();
+    box.hidden = false;
+    const r = (anchor || $(".pages .th-h") || $(".pages") || document.body).getBoundingClientRect();
+    box.style.left = (anchor || $(".pages .th-h") ? r.right + 10 : Math.max(8, innerWidth / 2 - 170)) + "px";
+    box.style.top = Math.max(8, Math.min(r.top - 8, innerHeight - box.offsetHeight - 8)) + "px";
+    ta.focus();
+  }
   async function loadPages() {
     if (!view.pages && !isCanvas()) return;
     const box = $(".pages .pg-body");
@@ -2244,7 +2355,7 @@ export function studioPage(appPath, copy = null, project = "") {
       (find && !finding ? (() => { const bad = find.status === "failed" && !(find.summary && !find.needs); return '<div class="pg-last' + (bad ? " err" : "") + '" title="' + esc(find.summary || find.error || "") + '">' + esc("Last run: " + (bad ? find.needs || find.error || "didn't finish" : find.summary || "done")) + "</div>"; })() : "") + "</div>" +
       // Every screen in canvas.json: the app's routes, plus the screens and states reached by ?screen= / ?fixture=.
       // Canvas copies, each a live copy of the app on its own branch: a pick flies to it.
-      (isCanvas() && th.asks.length ? threadsHtml() : "") +
+      (isCanvas() ? threadsHtml() : "") +
       (cv.copies.length ? "<h4>Copies <span>" + cv.copies.length + "</span></h4>" + '<div class="pg-list">' + cv.copies.map((c) => '<button class="pg-route pg-screen pg-copy' + (c.id === cv.sel ? " on" : "") + '" data-copy="' + esc(c.id) + '" title="' + esc(c.branch) + '"><i></i><span class="name">' + esc(c.name) + '</span><span class="src">' + esc(c.status === "ready" ? (c.changed ? c.changed + " changed" : "") : CP_STATUS[c.status] || c.status) + "</span></button>").join("") + "</div>" : "") +
       "<h4>Screens <span>" + screens.length + "</span></h4>" +
       '<div class="pg-list">' + screens.map((a) => '<button class="pg-route pg-screen' + (a.id === (isCanvas() ? cv.sel : fid) ? " on" : "") + '" data-screen="' + esc(a.id) + '" title="' + esc(a.url) + '"><span class="name">' + esc(a.name || a.url) + '</span>' + (hasThere(a) === false ? '<span class="miss" title="Not a screen in the version on the right">only here</span>' : "") + '<span class="src">' + esc((a.url || "/").replace(/^\\/\\??/, "") || "/") + "</span></button>").join("") + "</div>" +
@@ -2255,8 +2366,9 @@ export function studioPage(appPath, copy = null, project = "") {
     sbFilter();
     sbSync(false);
     for (const b of box.querySelectorAll("button[data-thread]")) b.addEventListener("click", () => threadOpen(b.dataset.thread, b));
-    const more = box.querySelector(".th-more");
+    const more = box.querySelector(".th-more:not(.th-empty)");
     if (more) more.addEventListener("click", () => { th.all = !th.all; loadPages(); });
+    for (const b of box.querySelectorAll(".th-add, .th-empty")) b.addEventListener("click", (e) => { e.stopPropagation(); threadNew(b); });
     for (const b of box.querySelectorAll("button[data-copy]")) {
       b.addEventListener("click", () => { if (!isCanvas()) setMode("canvas"); cvSelect(b.dataset.copy); cvFlyTo(itemById(b.dataset.copy)); loadPages(); });
       b.addEventListener("dblclick", () => cpOpen(itemById(b.dataset.copy)));
@@ -4916,6 +5028,7 @@ export function studioPage(appPath, copy = null, project = "") {
     }
     cvSelect(null);
     ctxMenu(e.clientX, e.clientY, [
+      { label: "New thread…", key: "⌘↵", run: () => threadNew() },
       { label: "New concept…", run: () => openConceptForm($(".cv-bar .cv-concept")) },
       { label: "Refresh pictures", run: () => $(".cv-bar .cv-refresh").click() },
       "-",
@@ -4941,7 +5054,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Full screen: previous · next state", "← →"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a screen or copy (open: double-click)", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Full screen: previous · next state", "← →"], ["Search", "⌘K"], ["New thread (nothing selected)", "⌘↵"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a screen or copy (open: double-click)", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);
@@ -4969,11 +5082,11 @@ export function studioPage(appPath, copy = null, project = "") {
     if (mod && e.shiftKey && (e.key === "y" || e.key === "Y") && it && cv.copies.includes(it)) { e.preventDefault(); sideTab("design"); const v = $(".cv-side .sd-versions"); if (v) v.scrollIntoView({ block: "nearest" }); return; }
     if (e.key === "Escape" && !e.uitLeftFull && !cv.live && !cv.play && !cv.compare && cv.sel) cvSelect(null);
   });
-  // ⌘↵ with something selected on the canvas: ask Claude about it.
+  // ⌘↵ with something selected on the canvas: ask Claude about it; with nothing selected, a new thread.
   addEventListener("keydown", (e) => {
-    if (!isCanvas() || cv.editing || !cv.sel || e.key !== "Enter" || !(e.metaKey || e.ctrlKey) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (!isCanvas() || cv.editing || e.key !== "Enter" || !(e.metaKey || e.ctrlKey) || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     e.preventDefault();
-    sideAsk();
+    cv.sel ? sideAsk() : threadNew();
   });
   function fillCopy(card, c) {
     const nameEl = card.el.querySelector(".cv-name");

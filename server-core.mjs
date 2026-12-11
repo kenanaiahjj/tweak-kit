@@ -1328,6 +1328,42 @@ export function studioPage(appPath, copy = null, project = "") {
   .cv-fullhud kbd { all: unset; margin-left: 6px; color: var(--pm-faint, rgba(255,255,255,.4)); font-size: 11px; }
   .cv-fullhud button[data-h="play"] { background: var(--pm-accent, #0d99ff); color: #fff; }
   .cv-fullhud button[data-h="play"] kbd { color: rgba(255,255,255,.75); }
+
+  /* Threads */
+  .studio.on-canvas .pages .th-row { padding-left: 26px; }
+  .studio.on-canvas .pages .th-row::before { display: none; }
+  .th-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .th-row .th-at { flex: none; margin-left: 8px; color: var(--pm-faint, rgba(255,255,255,.4)); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .th-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--pm-faint, rgba(255,255,255,.35)); }
+  .th-row .th-dot { position: absolute; left: 11px; top: 50%; translate: 0 -50%; }
+  .th-dot.done { background: #4ade80; }
+  .th-dot.failed { background: #e5484d; }
+  .th-dot.waiting, .th-dot.running { background: var(--pm-accent, #0d99ff); box-shadow: 0 0 0 3px rgba(13,153,255,.2); animation: th-pulse 1.4s ease-in-out infinite; }
+  @keyframes th-pulse { 50% { box-shadow: 0 0 0 5px rgba(13,153,255,.06); } }
+  @media (prefers-reduced-motion: reduce) { .th-dot.waiting, .th-dot.running { animation: none; } }
+  .th-more { display: block; height: 26px; margin: 2px 0 0; padding: 0 8px 0 26px; border: 0; border-radius: 7px; background: transparent; color: var(--pm-muted, rgba(255,255,255,.55)); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+  .th-more:hover { background: var(--pm-hover, rgba(255,255,255,.06)); color: var(--pm-text, #fff); }
+  .th-pop { position: fixed; z-index: 55; width: 340px; max-height: min(560px, calc(100vh - 16px)); overflow: auto; padding: 14px 16px 12px; border-radius: 12px; background: var(--pm-raise, #262626); box-shadow: 0 0 0 1px var(--pm-line, rgba(255,255,255,.08)), var(--pm-shadow, 0 8px 24px rgba(0,0,0,.4)); color: var(--pm-text, #fff); font: 12.5px/1.5 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .th-pop[hidden] { display: none; }
+  .th-pop .th-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .th-pop .th-head span { margin-left: auto; color: var(--pm-faint, rgba(255,255,255,.4)); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  .th-pop h6 { margin: 0 0 4px; font-size: 11px; font-weight: 500; color: var(--pm-muted, rgba(255,255,255,.55)); }
+  .th-pop p { margin: 0; white-space: pre-wrap; word-break: break-word; text-wrap: pretty; }
+  .th-pop .th-you { padding: 10px 12px; border-radius: 10px; background: var(--pm-hover, rgba(255,255,255,.05)); }
+  .th-pop .th-you p { max-height: 160px; overflow: auto; }
+  .th-pop .th-claude { margin-top: 12px; }
+  .th-pop .th-vars { margin: 6px 0 0; padding-left: 16px; color: var(--pm-muted, rgba(255,255,255,.6)); }
+  .th-pop .th-vars b { color: var(--pm-text, #fff); font-weight: 600; }
+  .th-pop .th-files { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+  .th-pop code { padding: 2px 6px; border-radius: 5px; background: var(--pm-hover, rgba(255,255,255,.06)); font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--pm-muted, rgba(255,255,255,.7)); }
+  .th-pop .th-foot { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+  .th-pop .th-foot button { height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--pm-hover, rgba(255,255,255,.06)); box-shadow: inset 0 0 0 1px var(--pm-line, rgba(255,255,255,.08)); color: var(--pm-text, #fff); font: inherit; font-weight: 500; cursor: pointer; transition-property: background-color, scale; transition-duration: .12s; }
+  .th-pop .th-foot button:hover { background: var(--pm-active, rgba(255,255,255,.1)); }
+  .th-pop .th-foot button:active { scale: .96; }
+  .th-pop .th-foot .th-go { background: var(--pm-accent, #0d99ff); box-shadow: none; color: #fff; }
+  .th-pop .th-foot .th-go:hover { background: #2aa5ff; }
+  .th-pop .th-page { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--pm-faint, rgba(255,255,255,.4)); font-size: 11.5px; }
+  .th-pop .th-foot .th-copy { margin-left: auto; }
   /* Menus, sheets and toasts */
   .ctx-menu { padding: 5px; border-radius: 11px; background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); color: var(--pm-text); }
   .ctx-menu button { height: 28px; border-radius: 6px; font-size: 12.5px; }
@@ -2091,6 +2127,70 @@ export function studioPage(appPath, copy = null, project = "") {
     });
     return cancelled ? null : out;
   };
+  // ---------- Threads: what you've asked Claude, as Dessn lists them ----------
+  const th = { asks: [], all: false, open: null };
+  const thAgo = (t) => { const s = Math.round((Date.now() - +t) / 1000); return !+t ? "" : s < 60 ? "now" : s < 3600 ? Math.round(s / 60) + "m" : s < 86400 ? Math.round(s / 3600) + "h" : Math.round(s / 86400) + "d"; };
+  const TH_KIND = { variations: "Variations", states: "All the states", edit: "Change", concept: "New screen" };
+  function threadTitle(a) {
+    const first = (a.instruction || "").split("\\n")[0].trim();
+    if (first.startsWith("Find the screens")) return "Find screens";
+    if (first.startsWith("Apply these tweaks")) return "Build hand edits";
+    if (first.startsWith("Fix these findings")) return "Fix check findings";
+    return first || TH_KIND[a.kind] || "Ask";
+  }
+  function threadWhere(a) {
+    if (a.dir) {
+      // Asked on a copy: that copy, or say it's gone (its page is the copy's, not your app's).
+      const copy = cv.copies.find((c) => c.dir === a.dir);
+      return copy ? { item: copy, label: copy.name } : { item: null, label: "On a copy that's since been deleted" };
+    }
+    const page = (a.page || "").trim();
+    const screen = page && canvas.artboards.find((x) => x.url === page);
+    return screen ? { item: screen, label: screen.name } : { item: null, label: page || "" };
+  }
+  function threadsHtml() {
+    const list = th.all ? th.asks : th.asks.slice(0, 5);
+    const busy = th.asks.filter((a) => a.status === "waiting" || a.status === "running").length;
+    return "<h4>Threads <span>" + (busy ? busy + " working" : th.asks.length) + "</span></h4>" + '<div class="pg-list th-list">' +
+      list.map((a) => '<button class="pg-route th-row" data-thread="' + esc(a.id) + '" title="' + esc((a.instruction || "").slice(0, 300)) + '"><i class="th-dot ' + esc(a.status || "") + '"></i><span class="name">' + esc(threadTitle(a)) + '</span><span class="th-at">' + esc(thAgo(a.at)) + "</span></button>").join("") +
+      (th.asks.length > 5 ? '<button class="th-more">' + (th.all ? "Show fewer" : "Show all " + th.asks.length) + "</button>" : "") + "</div>";
+  }
+  // A thread's card, beside the sidebar: what was asked, what Claude did, where.
+  function threadOpen(id, row) {
+    const a = th.asks.find((x) => x.id === id);
+    let pop = $(".th-pop");
+    if (!pop) {
+      pop = Object.assign(document.createElement("div"), { className: "th-pop" });
+      document.body.append(pop);
+      addEventListener("pointerdown", (e) => { if (!pop.hidden && !e.target.closest(".th-pop, .th-row")) pop.hidden = true; }, true);
+      addEventListener("keydown", (e) => { if (e.key === "Escape") pop.hidden = true; });
+    }
+    if (!a || (th.open === id && !pop.hidden)) { pop.hidden = true; th.open = null; return; }
+    th.open = id;
+    const where = threadWhere(a);
+    const STATUS = { waiting: "Waiting for Claude", running: "Claude is working", done: "Done", failed: "Didn't finish" };
+    const variants = Array.isArray(a.variants) ? a.variants : [];
+    const files = Array.isArray(a.files) ? a.files : [];
+    pop.innerHTML = '<div class="th-head"><i class="th-dot ' + esc(a.status || "") + '"></i><b>' + esc(STATUS[a.status] || a.status || "") + '</b><span>' + esc(a.at ? new Date(+a.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "") + '</span></div>' +
+      '<div class="th-you"><h6>You asked</h6><p></p></div>' +
+      (a.summary || a.error || variants.length ? '<div class="th-claude"><h6>Claude</h6><p class="th-sum"></p>' + (variants.length ? '<ul class="th-vars">' + variants.map((v) => "<li><b>" + esc(v.name || "") + "</b> " + esc(v.why || "") + "</li>").join("") + "</ul>" : "") + "</div>" : "") +
+      (files.length ? '<div class="th-files">' + files.map((f) => "<code>" + esc(f) + "</code>").join("") + "</div>" : "") +
+      '<div class="th-foot">' + (where.item ? '<button class="th-go">Go to ' + esc(where.label) + "</button>" : where.label ? '<span class="th-page">' + esc(where.label) + "</span>" : "") + '<button class="th-copy">Copy request</button></div>';
+    // Requests the kit wrote for you carry data after their first line: show the sentence, not the data.
+    const raw = a.instruction || TH_KIND[a.kind] || "";
+    const made = threadTitle(a) !== raw.split("\\n")[0].trim();
+    const said = made ? raw.split("\\n")[0].split("[{")[0].trim() : raw;
+    pop.querySelector(".th-you p").textContent = said.slice(0, 1200) + (said.length > 1200 ? "…" : "");
+    const sum = pop.querySelector(".th-sum");
+    if (sum) sum.textContent = a.summary || a.error || "";
+    const go = pop.querySelector(".th-go");
+    if (go) go.addEventListener("click", () => { pop.hidden = true; cvSelect(where.item.id); cvFlyTo(where.item); });
+    pop.querySelector(".th-copy").addEventListener("click", () => copyText(a.instruction || "", "Request copied."));
+    const r = row.getBoundingClientRect();
+    pop.hidden = false;
+    pop.style.left = r.right + 10 + "px";
+    pop.style.top = Math.max(8, Math.min(r.top - 8, innerHeight - pop.offsetHeight - 8)) + "px";
+  }
   async function loadPages() {
     if (!view.pages && !isCanvas()) return;
     const box = $(".pages .pg-body");
@@ -2103,6 +2203,9 @@ export function studioPage(appPath, copy = null, project = "") {
     const finding = find && (find.status === "waiting" || find.status === "running");
     clearTimeout(loadPages.t);
     if (finding) loadPages.t = setTimeout(loadPages, 2000);
+    // Threads (Dessn's list under "This file"): every ask, newest first; it refreshes while one is working.
+    th.asks = asks.slice().sort((x, y) => (+y.at || 0) - (+x.at || 0));
+    if (!finding && th.asks.some((a) => a.status === "waiting" || a.status === "running")) loadPages.t = setTimeout(loadPages, 3000);
     const fid = focusedId();
     const screens = canvas.artboards;
     const have = new Set(canvas.artboards.map((a) => (a.url || "/").split(/[?#]/)[0]));
@@ -2113,6 +2216,7 @@ export function studioPage(appPath, copy = null, project = "") {
       (find && !finding ? (() => { const bad = find.status === "failed" && !(find.summary && !find.needs); return '<div class="pg-last' + (bad ? " err" : "") + '" title="' + esc(find.summary || find.error || "") + '">' + esc("Last run: " + (bad ? find.needs || find.error || "didn't finish" : find.summary || "done")) + "</div>"; })() : "") + "</div>" +
       // Every screen in canvas.json: the app's routes, plus the screens and states reached by ?screen= / ?fixture=.
       // Canvas copies, each a live copy of the app on its own branch: a pick flies to it.
+      (isCanvas() && th.asks.length ? threadsHtml() : "") +
       (cv.copies.length ? "<h4>Copies <span>" + cv.copies.length + "</span></h4>" + '<div class="pg-list">' + cv.copies.map((c) => '<button class="pg-route pg-screen pg-copy' + (c.id === cv.sel ? " on" : "") + '" data-copy="' + esc(c.id) + '" title="' + esc(c.branch) + '"><i></i><span class="name">' + esc(c.name) + '</span><span class="src">' + esc(c.status === "ready" ? (c.changed ? c.changed + " changed" : "") : CP_STATUS[c.status] || c.status) + "</span></button>").join("") + "</div>" : "") +
       "<h4>Screens <span>" + screens.length + "</span></h4>" +
       '<div class="pg-list">' + screens.map((a) => '<button class="pg-route pg-screen' + (a.id === (isCanvas() ? cv.sel : fid) ? " on" : "") + '" data-screen="' + esc(a.id) + '" title="' + esc(a.url) + '"><span class="name">' + esc(a.name || a.url) + '</span>' + (hasThere(a) === false ? '<span class="miss" title="Not a screen in the version on the right">only here</span>' : "") + '<span class="src">' + esc((a.url || "/").replace(/^\\/\\??/, "") || "/") + "</span></button>").join("") + "</div>" +
@@ -2122,6 +2226,9 @@ export function studioPage(appPath, copy = null, project = "") {
     // On the canvas a pick flies to the screen's card (double-click or Enter opens it); on a screen it switches screens.
     sbFilter();
     sbSync(false);
+    for (const b of box.querySelectorAll("button[data-thread]")) b.addEventListener("click", () => threadOpen(b.dataset.thread, b));
+    const more = box.querySelector(".th-more");
+    if (more) more.addEventListener("click", () => { th.all = !th.all; loadPages(); });
     for (const b of box.querySelectorAll("button[data-copy]")) {
       b.addEventListener("click", () => { if (!isCanvas()) setMode("canvas"); cvSelect(b.dataset.copy); cvFlyTo(itemById(b.dataset.copy)); loadPages(); });
       b.addEventListener("dblclick", () => cpOpen(itemById(b.dataset.copy)));

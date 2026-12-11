@@ -1263,6 +1263,27 @@ export function studioPage(appPath, copy = null, project = "") {
   .studio.on-canvas .cv-tools svg { width: 18px; height: 18px; stroke-width: 1.7; }
   .studio.on-canvas .cv-tools i { width: 1px; height: 18px; margin: 0 4px; background: var(--pm-line); }
 
+
+  /* Playing a screen in place */
+  .cv-screen.playing .cv-body iframe { pointer-events: auto; }
+  .studio.on-canvas .cv-screen.playing .cv-body { box-shadow: 0 0 0 calc(2px * var(--iz)) var(--pm-accent), 0 calc(24px * var(--iz)) calc(64px * var(--iz)) rgba(0,0,0,.4); }
+  .cv-playbar { position: absolute; left: 50%; bottom: 100%; translate: -50% 0; margin-bottom: calc(10px * var(--iz)); transform-origin: bottom center; scale: var(--iz); display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 12px; background: var(--pm-raise, #262626); box-shadow: 0 0 0 1px var(--pm-line, rgba(255,255,255,.08)), var(--pm-shadow, 0 8px 24px rgba(0,0,0,.4)); white-space: nowrap; font: 500 12px/1 -apple-system, system-ui, sans-serif; color: var(--pm-text, #fff); z-index: 5; }
+  .cv-playbar b { font-weight: 600; margin-right: 6px; }
+  .cv-screen.playing .cv-head { visibility: hidden; }
+  .cv-playbar button { border: 0; cursor: pointer; }
+  .cv-playbar .pb-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--pm-accent, #0d99ff); margin-right: 6px; box-shadow: 0 0 0 3px rgba(13,153,255,.2); }
+  .cv-playbar button { height: 28px; padding: 0 10px; border-radius: 8px; background: transparent; color: var(--pm-text, #fff); font: inherit; transition-property: background-color, color, scale; transition-duration: .12s; }
+  .cv-playbar button:hover { background: var(--pm-hover, rgba(255,255,255,.06)); }
+  .cv-playbar button:active { scale: .96; }
+  .cv-playbar button:disabled { opacity: .5; }
+  .cv-playbar button.pb-icon { width: 28px; padding: 0; color: var(--pm-muted, rgba(255,255,255,.55)); }
+  .cv-playbar button[data-p="stop"] { background: var(--pm-accent, #0d99ff); color: #fff; }
+  .cv-playbar button[data-p="stop"]:hover { background: #2aa5ff; }
+  .cv-playbar button[data-p="rec"]::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #e5484d; vertical-align: 0; }
+  .cv-playbar button[data-p="rec"].on { background: rgba(229,72,77,.14); color: #ff6b70; }
+  .cv-playbar button[data-p="rec"].on::before { border-radius: 2px; animation: pb-blink 1.2s ease-in-out infinite; }
+  @keyframes pb-blink { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .cv-playbar button[data-p="rec"].on::before { animation: none; } }
   /* Menus, sheets and toasts */
   .ctx-menu { padding: 5px; border-radius: 11px; background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); color: var(--pm-text); }
   .ctx-menu button { height: 28px; border-radius: 6px; font-size: 12.5px; }
@@ -3084,11 +3105,19 @@ export function studioPage(appPath, copy = null, project = "") {
       card.el.querySelector(".cv-name").textContent = it.name || it.url;
       card.el.querySelector(".cv-meta").innerHTML = (live ? '<span class="cv-live-tag">Live</span>' : "") + r.w + "×" + r.h;
       card.el.title = it.url + (live ? "\\nYour app, live: applying a copy of it updates it here" : "") + "\\nDouble-click to work on it · Option-drag to duplicate";
-      const want = live ? "live:" + it.url : it.snap || "";
+      const playing = cv.play === it.id;
+      card.el.classList.toggle("playing", playing);
+      const want = playing ? "play:" + it.url : live ? "live:" + it.url : it.snap || "";
       if (card.shown !== want) {
         card.shown = want;
         card.body.innerHTML = "";
-        if (live) {
+        if (playing) {
+          // Played in place, as Dessn's Play: your app, usable right on the canvas.
+          const f = Object.assign(document.createElement("iframe"), { name: "uit-play", src: it.url || "/", title: (it.name || "Screen") + " (playing)" });
+          Object.assign(f.style, { width: r.w + "px", height: r.h + "px" });
+          card.body.append(f);
+          f.addEventListener("load", () => playWatch(card, f));
+        } else if (live) {
           // Named so the kit doesn't load in it: just your app as it is.
           const f = Object.assign(document.createElement("iframe"), { name: "uit-explore", src: it.url || "/", tabIndex: -1, title: (it.name || "Screen") + " (live)" });
           Object.assign(f.style, { width: r.w + "px", height: r.h + "px" });
@@ -3100,6 +3129,7 @@ export function studioPage(appPath, copy = null, project = "") {
           card.body.append(f);
         } else card.body.append(Object.assign(document.createElement("div"), { className: "cv-wait", textContent: "Taking its picture…" }));
       }
+      drawPlayBar(card, it);
     } else if (card.kind === "variant") {
       card.el.querySelector(".cv-name").textContent = it.name;
       card.el.querySelector(".cv-meta").textContent = it.concept ? "New screen" : it.state ? "State" : it.html ? "Layout" : "Styles";
@@ -3660,7 +3690,7 @@ export function studioPage(appPath, copy = null, project = "") {
           '<div class="sd-sec sd-grow"><h5>Versions <button class="sd-allv" title="See all versions (⇧⌘Y)">See all</button></h5><div class="sd-versions"></div></div></div>' +
           '<div class="sd-pane" data-pane="code" hidden><div class="sd-sec sd-grow sd-code"></div></div>' +
           '<div class="sd-foot"><span class="sd-count"></span><button class="danger" data-a="delete" title="Delete the copy and its branch">Delete</button><button class="primary" data-a="apply" title="Put what changed into your app (the live screen updates); it’s kept on its branch too">Apply to app</button></div>'
-        : '<div class="sd-sec"><div class="sd-head"><b class="sd-name"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="open" title="Work on it at full size (or double-click it)">Open</button><button data-a="dup" title="A real copy of your app to change (or Option-drag the screen)">Duplicate</button><button data-a="point" title="Point at parts of the screen to ask Claude about (E)">Select <kbd>E</kbd></button></div><button class="sd-cmp" data-a="versions" title="Open this screen beside another branch or commit, side by side">⑂ Compare versions…</button></div>' +
+        : '<div class="sd-sec"><div class="sd-head"><b class="sd-name"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="splay" title="Use the screen right here, then extract its states or record a flow (↵)">Play</button><button data-a="open" title="Work on it at full size (or double-click it)">Open</button><button data-a="dup" title="A real copy of your app to change (or Option-drag the screen)">Duplicate</button><button data-a="point" title="Point at parts of the screen to ask Claude about (E)">Select</button></div><button class="sd-cmp" data-a="versions" title="Open this screen beside another branch or commit, side by side">⑂ Compare versions…</button></div>' +
           '<div class="sd-sec sd-frame"><h5>Frame</h5><select class="sd-dev"></select><div class="sd-xy"><label>X<input data-k="x" inputmode="numeric"></label><label>Y<input data-k="y" inputmode="numeric"></label></div></div>' +
           '<div class="sd-sec"><h5>Export</h5><div class="sd-list"><button data-a="png-copy">Copy as PNG<kbd>⇧⌘C</kbd></button><button data-a="png-save">Export PNG @2×</button></div></div>' +
           '<div class="sd-sec"><h5>Ask Claude</h5><div class="sd-ask"><textarea placeholder="Ask Claude to change this screen…"></textarea><button title="Send (⌘↵)">Ask ⌘↵</button></div><div class="sd-hint">Claude works on a copy of the screen, live beside it: your app only changes when you apply the copy.</div></div>';
@@ -3693,6 +3723,7 @@ export function studioPage(appPath, copy = null, project = "") {
         if (a === "apply") cpApply(cur, b);
         if (a === "delete") cpDelete(cur, b);
         if (a === "open") cvOpen(cur);
+        if (a === "splay") cvPlay(cv.play === cur.id ? null : cur.id);
         if (a === "dup") cpDuplicate(cur);
         if (a === "versions") return compareVersions(cur);
         if (a === "point") return setTool(cvTool === "point" ? "select" : "point");
@@ -3762,7 +3793,7 @@ export function studioPage(appPath, copy = null, project = "") {
     }
     const [w, h] = it.req.size;
     box.querySelector(".sd-meta").textContent = it.branch + " · " + w + "×" + h + (it.status === "ready" ? "" : " · " + (CP_STATUS[it.status] || it.status));
-    for (const b of box.querySelectorAll(".sd-modes button")) b.classList.toggle("on", (b.dataset.a === "play" && cv.live === it.id) || (b.dataset.a === "compare" && cv.compare === it.id));
+    for (const b of box.querySelectorAll(".sd-modes button")) b.classList.toggle("on", (b.dataset.a === "play" && cv.live === it.id) || (b.dataset.a === "splay" && cv.play === it.id) || (b.dataset.a === "compare" && cv.compare === it.id));
     box.querySelector(".sd-busy").hidden = !it.busy;
     if (box.dataset.tabbed !== key) { box.dataset.tabbed = key; sideTab(side.tab); }
     box.querySelector(".sd-count").textContent = "✎ " + (it.changed || 0) + " file" + (it.changed === 1 ? "" : "s");
@@ -4592,7 +4623,8 @@ export function studioPage(appPath, copy = null, project = "") {
     if (canvas.artboards.includes(it)) return ctxMenu(x, y, [
       { label: "Ask Claude", key: "⌘↵", run: () => sideAsk() },
       "-",
-      { label: "Open", key: "↵", run: () => cvOpen(it) },
+      { label: cv.play === it.id ? "Stop playing" : "Play", key: "↵", run: () => cvPlay(cv.play === it.id ? null : it.id) },
+      { label: "Open", run: () => cvOpen(it) },
       { label: "Duplicate", key: "⌘D", run: () => cpDuplicate(it) },
       { label: "Zoom to it", key: "⇧2", run: () => cvFlyTo(it, true) },
       { label: "Compare versions…", run: () => compareVersions(it) },
@@ -4642,7 +4674,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a screen or copy (open: double-click)", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);
@@ -4668,7 +4700,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (!mod && !e.shiftKey && (e.key === "e" || e.key === "E") && it && cv.copies.includes(it)) { e.preventDefault(); return cpEdit(it); }
     if (mod && !e.shiftKey && (e.key === "d" || e.key === "D") && it && canvas.artboards.includes(it)) { e.preventDefault(); return cpDuplicate(it); }
     if (mod && e.shiftKey && (e.key === "y" || e.key === "Y") && it && cv.copies.includes(it)) { e.preventDefault(); sideTab("design"); const v = $(".cv-side .sd-versions"); if (v) v.scrollIntoView({ block: "nearest" }); return; }
-    if (e.key === "Escape" && !cv.live && !cv.compare && cv.sel) cvSelect(null);
+    if (e.key === "Escape" && !cv.live && !cv.play && !cv.compare && cv.sel) cvSelect(null);
   });
   // ⌘↵ with something selected on the canvas: ask Claude about it.
   addEventListener("keydown", (e) => {
@@ -4713,11 +4745,182 @@ export function studioPage(appPath, copy = null, project = "") {
     wait.append(box);
     card.body.append(wait);
   }
+  // ---------- Play (Dessn's ↵ on a frame) ----------
+  // The screen runs in place. Extract current state turns what's showing into a new frame beside it;
+  // Record flow does that after every tap or page change, with arrows between the steps.
+  function cvPlay(id) {
+    if (cv.rec) playRecord(false);
+    if (id && cv.live) cpLive(null);
+    cv.play = id || null;
+    drawCanvas();
+    if (id) { const it = itemById(id); if (it) cvFlyTo(it, true); }
+  }
+  function drawPlayBar(card, it) {
+    let bar = card.el.querySelector(".cv-playbar");
+    if (cv.play !== it.id) { if (bar) bar.remove(); return; }
+    if (!bar) {
+      bar = Object.assign(document.createElement("div"), { className: "cv-playbar" });
+      bar.addEventListener("pointerdown", (e) => e.stopPropagation());
+      bar.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.p === "extract") playExtract(b);
+        if (b.dataset.p === "rec") playRecord(!cv.rec);
+        if (b.dataset.p === "reload") { const f = card.body.querySelector("iframe"); if (f) f.src = itemById(card.id).url || "/"; }
+        if (b.dataset.p === "stop") cvPlay(null);
+      });
+      card.el.append(bar);
+    }
+    const n = cv.rec ? Math.max(0, cv.rec.steps - 1) : 0;
+    bar.innerHTML = '<span class="pb-dot"></span><b>Playing</b>' +
+      '<button data-p="extract" title="Save what the screen shows now as a new frame beside it">Extract state</button>' +
+      '<button data-p="rec" class="' + (cv.rec ? "on" : "") + '" title="' + (cv.rec ? "Stop recording" : "Each tap or page change becomes a frame, joined by arrows") + '">' + (cv.rec ? "Stop recording" + (n ? " · " + n : "") : "Record flow") + "</button>" +
+      '<button data-p="reload" class="pb-icon" title="Start the screen again">↻</button>' +
+      '<button data-p="stop" title="Stop playing (Esc)">Done</button>';
+  }
+  const playDoc = (f) => { try { return f.contentDocument; } catch { return null; } };
+  const playHere = (f) => { try { const l = f.contentWindow.location; return l.pathname + l.search + l.hash; } catch { return null; } };
+  function playWatch(card, f) {
+    const d = playDoc(f);
+    if (!d) return;
+    // A tap that changes the screen: record it once things settle.
+    d.addEventListener("click", () => { if (cv.rec && cv.play === card.id) { clearTimeout(cv.rec.t); cv.rec.t = setTimeout(() => playStep(card), 900); } }, true);
+    clearInterval(card.playUrl);
+    let last = playHere(f);
+    card.playUrl = setInterval(() => {
+      if (cv.play !== card.id || !f.isConnected) return clearInterval(card.playUrl);
+      const now = playHere(f);
+      if (now !== last) { last = now; if (cv.rec) { clearTimeout(cv.rec.t); cv.rec.t = setTimeout(() => playStep(card), 700); } }
+    }, 250);
+  }
+  // Extracted states and recorded flows get a clear row of their own, below everything on the canvas.
+  function boardRects() {
+    return [...canvas.artboards, ...cvVariants(), ...cv.copies].map(itemRect).concat(cvNotes().filter((n) => n.kind === "section" || n.kind === "image").map((n) => ({ x: n.x, y: n.y, w: n.w || 0, h: n.h || 0 })));
+  }
+  const laneBelow = () => snap8(Math.max(0, ...boardRects().map((r) => r.y + r.h)) + 240);
+  function spotInRow(x, y, w, h) {
+    const rs = boardRects();
+    x = snap8(x);
+    for (let i = 0; i < 200; i++) {
+      const hit = rs.find((q) => q.x < x + w + 40 && x < q.x + q.w + 40 && q.y < y + h && y < q.y + q.h);
+      if (!hit) break;
+      x = snap8(hit.x + hit.w + 80);
+    }
+    return { x, y };
+  }
+  async function playCapture(card) {
+    const it = itemById(card.id);
+    const f = card.body.querySelector("iframe");
+    const w = f && f.contentWindow;
+    if (!it || !w || !w.__uitSnapshot) throw new Error("the screen hasn't loaded yet");
+    const html = w.__uitSnapshot();
+    const res = await fetch("/__ui-tweaks/snapshots", { method: "POST", headers: { "Content-Type": "text/html" }, body: html });
+    const out = await res.json();
+    if (!res.ok || !out.url) throw new Error(out.error || "no picture");
+    const url = playHere(f) || it.url;
+    return { url, snap: out.url };
+  }
+  // A new frame for what the played screen shows: in the given row, right of x.
+  function addStateFrame(src, shot, name, x, y) {
+    const [w, h] = size(src);
+    const a = { id: newId(), name, device: src.device, url: shot.url, snap: shot.snap, snapAt: Date.now(), ...spotInRow(x, y, w, h) };
+    canvas.artboards.push(a);
+    return a;
+  }
+  async function playExtract(b) {
+    const card = cv.cards.get(cv.play);
+    if (!card) return;
+    if (b) b.disabled = true;
+    try {
+      const it = itemById(card.id);
+      const shot = await playCapture(card);
+      // One row per played screen: further extracts line up beside the first.
+      if (!cv.lane || cv.lane.src !== it.id) cv.lane = { src: it.id, x: it.x, y: laneBelow() };
+      const a = addStateFrame(it, shot, (it.name || "Screen") + " · state", cv.lane.x, cv.lane.y);
+      save();
+      drawCanvas();
+      note("Extracted as a new frame: “" + a.name + "”.", { label: "Show", run: () => { cvPlay(null); cvSelect(a.id); cvFlyTo(a); } });
+    } catch (err) {
+      note("Couldn't extract the state: " + err.message);
+    } finally { if (b) b.disabled = false; }
+  }
+  function playRecord(on) {
+    if (on) {
+      if (!cv.play) return;
+      const card = cv.cards.get(cv.play);
+      const src = itemById(cv.play);
+      // The flow's own row, starting with the screen as it is now.
+      cv.rec = { from: cv.play, last: null, steps: 0, sig: null, busy: false, ids: [], x: src.x, y: laneBelow() };
+      note("Recording: use the screen; each tap or page change becomes a frame.");
+      if (card) playStep(card);
+    } else if (cv.rec) {
+      const r = cv.rec;
+      clearTimeout(r.t);
+      cv.rec = null;
+      if (r.ids.length > 1) {
+        const src = itemById(r.from);
+        const sec = { id: noteId(), kind: "section", name: "Flow: " + ((src && src.name) || "screen"), ...flowBox(r.ids.map(itemById).filter(Boolean)) };
+        cvNotes().push(sec);
+        save();
+        drawNotes();
+        note("Recorded a flow of " + r.ids.length + " screens, in a section.", { label: "Show", run: () => { cvPlay(null); const last = itemById(r.ids[r.ids.length - 1]); if (last) { cvSelect(last.id); cvFlyTo(last); } } });
+      } else {
+        // Only the starting state: nothing happened, so leave nothing behind.
+        const ids = new Set(r.ids);
+        canvas.artboards = canvas.artboards.filter((a) => !ids.has(a.id));
+        save();
+        drawCanvas();
+        note("Stopped recording: nothing changed on the screen.");
+      }
+    }
+    const card = cv.cards.get(cv.play);
+    if (card) drawPlayBar(card, itemById(card.id));
+  }
+  // The box a section needs around some frames (their names sit above them).
+  function flowBox(items) {
+    const rs = items.map(itemRect);
+    const x = Math.min(...rs.map((r) => r.x)) - 80, y = Math.min(...rs.map((r) => r.y)) - 120;
+    return { x: snap8(x), y: snap8(y), w: snap8(Math.max(...rs.map((r) => r.x + r.w)) + 80 - x), h: snap8(Math.max(...rs.map((r) => r.y + r.h)) + 80 - y) };
+  }
+  // What the screen shows: its address and its text.
+  function playSig(card) {
+    const f = card.body.querySelector("iframe");
+    const d = f && playDoc(f);
+    return (playHere(f) || "") + "|" + (d && d.body ? d.body.innerText.slice(0, 6000) : "");
+  }
+  async function playStep(card) {
+    const r = cv.rec;
+    if (!r || r.busy || cv.play !== card.id) return;
+    r.busy = true;
+    try {
+      const shot = await playCapture(card);
+      // The same screen as the last step (a tap that changed nothing): skip it.
+      const sig = playSig(card);
+      if (r.sig === sig) return;
+      r.sig = sig;
+      if (cv.rec !== r) return;
+      const src = itemById(card.id);
+      const prev = itemById(r.last);
+      r.steps++;
+      // The starting state is the screen itself (apps often rewrite their address as they load).
+      if (!prev) shot.url = src.url;
+      const a = addStateFrame(src, shot, (src.name || "Screen") + " · " + r.steps, prev ? prev.x : r.x, r.y);
+      if (prev) cvArrows().push({ id: noteId(), from: prev.id, to: a.id });
+      r.last = a.id;
+      r.ids.push(a.id);
+      save();
+      drawCanvas();
+      drawLinks();
+    } catch {} finally { r.busy = false; }
+  }
+  viewport.addEventListener("pointerdown", (e) => { if (cv.play && !e.target.closest(".cv-screen.playing")) cvPlay(null); }, true);
+
   // Leave a live copy by clicking anywhere else, or Esc.
   viewport.addEventListener("pointerdown", (e) => { if (cv.live && !e.target.closest(".cv-copy.live")) cpLive(null); }, true);
   addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (cv.live) cpLive(null);
+    if (cv.play) cvPlay(null);
     if (cv.compare) { cv.compare = null; drawCanvas(); }
   });
   addEventListener("pointerdown", (e) => { const pop = $(".cp-pop"); if (!pop.hidden && !e.target.closest(".cp-pop, .cv-actions")) pop.hidden = true; });
@@ -4843,7 +5046,7 @@ export function studioPage(appPath, copy = null, project = "") {
   addEventListener("keydown", (e) => {
     if (!isCanvas() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if ((e.key === "Backspace" || e.key === "Delete") && cv.sel && cvVariants().some((v) => v.id === cv.sel)) { e.preventDefault(); cvRemove(cv.sel); }
-    if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && cv.sel) { const it = itemById(cv.sel); if (it && cv.copies.includes(it)) cv.live === it.id ? cpLive(null) : cpOpen(it); else if (it) cvOpen(it); }
+    if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && cv.sel) { const it = itemById(cv.sel); if (it && cv.copies.includes(it)) cv.live === it.id ? cpLive(null) : cpOpen(it); else if (it && canvas.artboards.includes(it)) cvPlay(cv.play === it.id ? null : it.id); else if (it) cvOpen(it); }
   });
   function toCanvas() {
     if (COPY) { location.href = COPY.back; return; }

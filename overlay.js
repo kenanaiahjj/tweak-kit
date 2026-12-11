@@ -7,6 +7,8 @@
   if (window.__uiTweaks) return;
   // The studio's Explore board shows variations in hidden copies of the screen: no panel in those.
   if (window.name === "uit-explore") return;
+  // A screen played on the canvas: no panel, only a way for the studio to picture what it shows now.
+  if (window.name === "uit-play") { window.__uitSnapshot = () => snapshotHtml(document.body); return; }
 
   const script = document.currentScript;
   const ROOT = (script && script.dataset.root) || "";

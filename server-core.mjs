@@ -1393,6 +1393,11 @@ export function studioPage(appPath, copy = null, project = "") {
   .th-new .th-at-list button.on span, .th-new .th-at-list button:hover span { color: rgba(255,255,255,.75); }
   .th-new .th-foot .th-send { margin-left: auto; }
   .th-new .th-foot .th-send:disabled { opacity: .4; cursor: default; }
+  .cv-guides { position: absolute; left: 0; top: 0; z-index: 40; pointer-events: none; }
+  body.cv-dragging, body.cv-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+  body.cv-dragging iframe { pointer-events: none; }
+  .cv-card.lifted { z-index: 30; }
+  .cv-card.lifted .cv-body { box-shadow: 0 0 0 calc(1px * var(--iz)) rgba(255,255,255,.16), 0 28px 80px rgba(0,0,0,.55); }
   .cv-snap { position: absolute; z-index: 40; background: #f24e6b; pointer-events: none; }
   .cv-snap.cv-gap { background: #f24e6b; opacity: .9; }
   .cv-snap.cv-gap-n { padding: 1px 5px; border-radius: 4px; background: #f24e6b; color: #fff; font: 600 11px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; transform-origin: 0 0; }
@@ -1683,11 +1688,14 @@ export function studioPage(appPath, copy = null, project = "") {
 
   // ---------- camera ----------
   let cam = view.cam || { x: 60, y: 80, z: 0.5 };
+  // Panning and zooming move the canvas on every event; the arrows (sized by zoom) redraw once a frame and only
+  // when the zoom changed, and the view is saved once things settle.
+  let camRaf = 0, linksZ = null, viewSaveT = 0;
+  addEventListener("pagehide", () => saveView());
   function applyCam() {
     if (ins.layer && !ins.layer.hidden) requestAnimationFrame(insDraw);
     if (isFocus()) return layoutFocus();
     world.style.transform = "translate(" + cam.x + "px," + cam.y + "px) scale(" + cam.z + ")";
-    world.style.setProperty("--iz", String(1 / cam.z));
     const dots = $(".dots");
     const step = 24 * cam.z;
     dots.style.backgroundSize = step + "px " + step + "px";
@@ -1696,8 +1704,15 @@ export function studioPage(appPath, copy = null, project = "") {
     const zv = $(".sd-zoom .z-val");
     if (zv) zv.textContent = Math.round(cam.z * 100) + "%";
     view.cam = cam;
-    saveView();
-    drawMinimap();
+    clearTimeout(viewSaveT);
+    viewSaveT = setTimeout(saveView, 250);
+    if (!camRaf) camRaf = requestAnimationFrame(() => {
+      camRaf = 0;
+      // Labels and handles keep their screen size: restyled once a frame (a pinch sends several events per frame).
+      if (!isFocus()) world.style.setProperty("--iz", String(1 / cam.z));
+      const key = typeof isCanvas === "function" && isCanvas() && cv.layer ? cam.z : null;
+      if (key === null || key !== linksZ) { linksZ = key; drawMinimap(); }
+    });
   }
   // Focus: one artboard alone, at actual size (100%) on its device. Centered when it fits; scroll or drag
   // to see the rest when it doesn't. The canvas camera is kept for when you switch back.
@@ -1808,6 +1823,11 @@ export function studioPage(appPath, copy = null, project = "") {
     applyCam();
   }
 
+  // Where the canvas sits on the page, kept until it changes size (measuring it on every pinch event forced a relayout).
+  let vpRectC = null;
+  new ResizeObserver(() => { vpRectC = null; }).observe(viewport);
+  addEventListener("resize", () => { vpRectC = null; });
+  const vpRect = () => vpRectC || (vpRectC = viewport.getBoundingClientRect());
   // Trackpad: two fingers pan, pinch (or ⌘/Ctrl + scroll) zooms at the pointer.
   function onWheel(e) {
     e.preventDefault();
@@ -1823,7 +1843,7 @@ export function studioPage(appPath, copy = null, project = "") {
       return layoutFocus();
     }
     if (e.ctrlKey || e.metaKey) {
-      const r = viewport.getBoundingClientRect();
+      const r = vpRect();
       zoomAt(cam.z * Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
     } else {
       cam = { ...cam, x: cam.x - e.deltaX, y: cam.y - e.deltaY };
@@ -3282,6 +3302,23 @@ export function studioPage(appPath, copy = null, project = "") {
   }
   // Smart guides, as in Dessn and Figma: what's being moved lines up with the edges and centres of the
   // frames, sections, images and text around it, and snaps to the spacing already used between frames.
+  // One update per screen frame while dragging, whatever rate the pointer sends (the last move is never lost).
+  function perFrame(fn) {
+    let ev = null, id = 0;
+    const run = () => { id = 0; const e = ev; ev = null; if (e) fn(e); };
+    const h = (e) => { ev = e; if (!id) id = requestAnimationFrame(run); };
+    h.flush = () => { if (id) cancelAnimationFrame(id); run(); };
+    return h;
+  }
+  // What a drag snaps to, measured once when it starts rather than on every move.
+  function snapCtx(group) {
+    const others = snapOthers(group);
+    return { others, known: knownGaps(others), sizes: new Map(group.map(([g]) => [g.id, rectOf(g)])) };
+  }
+  const dragLift = (group, on) => {
+    document.body.classList.toggle("cv-dragging", on);
+    for (const [g] of group) { const c = cv.cards.get(g.id); if (c) c.el.classList.toggle("lifted", on); }
+  };
   const noteEl = (n) => cv.layer && cv.layer.querySelector('[data-id="' + CSS.escape(n.id) + '"]');
   const rectOf = (g) => {
     if (!cvNotes().includes(g)) return itemRect(g);
@@ -3289,8 +3326,8 @@ export function studioPage(appPath, copy = null, project = "") {
     const el = noteEl(g);
     return { x: g.x, y: g.y, w: el ? el.offsetWidth : 0, h: el ? el.offsetHeight : 0 };
   };
-  const movedBox = (group, dx, dy) => {
-    const rs = group.map(([g, gx, gy]) => { const r = rectOf(g); return { x: gx + dx, y: gy + dy, w: r.w, h: r.h }; });
+  const movedBox = (group, dx, dy, ctx) => {
+    const rs = group.map(([g, gx, gy]) => { const r = (ctx && ctx.sizes.get(g.id)) || rectOf(g); return { x: gx + dx, y: gy + dy, w: r.w, h: r.h }; });
     const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
     return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
   };
@@ -3329,8 +3366,9 @@ export function studioPage(appPath, copy = null, project = "") {
     }
     return { h, v };
   }
-  function snapMove(group, dx, dy) {
-    const box = movedBox(group, dx, dy), tol = 6 / cam.z, others = snapOthers(group);
+  function snapMove(group, dx, dy, ctx) {
+    ctx = ctx || snapCtx(group);
+    const box = movedBox(group, dx, dy, ctx), tol = 6 / cam.z, others = ctx.others;
     let bx = null, by = null;
     const take = (cur, d, extra) => (Math.abs(d) <= tol && (!cur || Math.abs(d) < Math.abs(cur.d)) ? { d, ...extra } : cur);
     for (const o of others) {
@@ -3338,7 +3376,7 @@ export function studioPage(appPath, copy = null, project = "") {
       for (const a of ys(box)) for (const b of ys(o)) by = take(by, b - a, { at: b });
     }
     // Equal spacing: the same gap on both sides, or a gap already used between other frames.
-    const near = neighbours(box, others), known = knownGaps(others);
+    const near = neighbours(box, others), known = ctx.known;
     if (near.l && near.r) bx = take(bx, (near.r.g - near.l.g) / 2, { eq: "mid" });
     if (near.u && near.d) by = take(by, (near.d.g - near.u.g) / 2, { eq: "mid" });
     for (const k of known.h) {
@@ -3351,14 +3389,17 @@ export function studioPage(appPath, copy = null, project = "") {
     }
     return { bx, by };
   }
-  function snapDraw(group, dx, dy, sn) {
+  function snapDraw(group, dx, dy, sn, ctx) {
     if (!cv.layer) return;
-    for (const l of cv.layer.querySelectorAll(".cv-snap")) l.remove();
-    if (!group || !sn) return;
-    const box = movedBox(group, dx, dy), others = snapOthers(group), t = 1 / cam.z;
-    const line = (x, y, w, h, cls) => cv.layer.append(Object.assign(document.createElement("div"), { className: "cv-snap" + (cls || ""), style: "left:" + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px" }));
+    let gl = cv.layer.querySelector(".cv-guides");
+    if (!group || !sn) { if (gl) gl.innerHTML = ""; return; }
+    if (!gl) cv.layer.append((gl = Object.assign(document.createElement("div"), { className: "cv-guides" })));
+    ctx = ctx || snapCtx(group);
+    const box = movedBox(group, dx, dy, ctx), others = ctx.others, t = 1 / cam.z;
+    let html = "";
+    const line = (x, y, w, h, cls) => { html += '<div class="cv-snap' + (cls || "") + '" style="left:' + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + 'px"></div>'; };
     // The gap to the nearest frame on each side that it faces, measured as in Dessn (a line and the number).
-    const tag = (x, y, n) => cv.layer.append(Object.assign(document.createElement("div"), { className: "cv-snap cv-gap-n", textContent: Math.round(n), style: "left:" + x + "px;top:" + y + "px;transform:scale(" + t + ") translate(-50%,-50%)" }));
+    const tag = (x, y, n) => { html += '<div class="cv-snap cv-gap-n" style="left:' + x + "px;top:" + y + "px;transform:scale(" + t + ') translate(-50%,-50%)">' + Math.round(n) + "</div>"; };
     const near = neighbours(box, others);
     for (const [k, n] of Object.entries(near)) {
       if (!n || n.g > 1600) continue;
@@ -3393,6 +3434,7 @@ export function studioPage(appPath, copy = null, project = "") {
       const l = Math.min(...on.map((r) => r.x)), r = Math.max(...on.map((r) => r.x + r.w));
       line(l - 16, at - t / 2, r - l + 32, t);
     }
+    gl.innerHTML = html;
   }
   function makeCard(kind, it) {
     const el = document.createElement("div");
@@ -3415,31 +3457,40 @@ export function studioPage(appPath, copy = null, project = "") {
       const start = { x: e.clientX, y: e.clientY, ix: target.x, iy: target.y };
       const head = e.currentTarget;
       head.setPointerCapture(e.pointerId);
-      const move = (ev) => {
+      // A click doesn't move it: the drag starts after 3px. Then one update a frame, against guides measured once.
+      let moved = false, ctx = null;
+      const move = perFrame((ev) => {
+        if (!moved && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 3) return;
+        if (!moved) { moved = true; ctx = snapCtx(group); dragLift(group, true); }
         const rx = (ev.clientX - start.x) / cam.z, ry = (ev.clientY - start.y) / cam.z;
         // Smart guides: snap to another frame's edge or centre when close; otherwise the 8px grid. ⌃ skips snapping.
-        const sn = ev.ctrlKey ? {} : snapMove(group, rx, ry);
+        const sn = ev.ctrlKey ? {} : snapMove(group, rx, ry, ctx);
         const dx = sn.bx ? rx + sn.bx.d : Math.round((start.ix + rx) / 8) * 8 - start.ix;
         const dy = sn.by ? ry + sn.by.d : Math.round((start.iy + ry) / 8) * 8 - start.iy;
-        snapDraw(group, dx, dy, sn);
+        snapDraw(group, dx, dy, sn, ctx);
         for (const [g, gx, gy] of group) {
           g.x = gx + dx; g.y = gy + dy;
           const c = cv.cards.get(g.id);
           if (c) { c.el.style.left = g.x + "px"; c.el.style.top = g.y + "px"; }
         }
         drawLinks();
-      };
+      });
       for (const [g] of group) if (cv.copies.includes(g)) g.dragging = true;
       const up = () => {
+        move.flush();
         head.removeEventListener("pointermove", move);
         head.removeEventListener("pointerup", up);
+        head.removeEventListener("pointercancel", up);
         snapDraw();
+        dragLift(group, false);
+        if (!moved) { for (const [g] of group) g.dragging = false; return; }
         for (const [g] of group) { g.x = Math.round(g.x); g.y = Math.round(g.y); }
         save();
         for (const [g] of group) if (cv.copies.includes(g)) cpCall("PATCH", "/__ui-tweaks/copies/" + g.id, { x: g.x, y: g.y }).catch(() => {}).finally(() => { g.dragging = false; });
       };
       head.addEventListener("pointermove", move);
       head.addEventListener("pointerup", up);
+      head.addEventListener("pointercancel", up);
     });
     if (kind !== "pending") {
       el.addEventListener("pointerdown", (e) => {
@@ -4347,23 +4398,21 @@ export function studioPage(appPath, copy = null, project = "") {
     const box = Object.assign(document.createElement("div"), { className: "cv-marquee" });
     const vr = viewport.getBoundingClientRect();
     const sx = e.clientX - vr.left, sy = e.clientY - vr.top;
-    let shown = false;
+    let shown = false, last = "", rects = null;
     try { viewport.setPointerCapture(e.pointerId); } catch {}
-    const move = (ev) => {
+    const move = perFrame((ev) => {
       const x = ev.clientX - vr.left, y = ev.clientY - vr.top;
       if (!shown && Math.hypot(x - sx, y - sy) < 4) return;
       if (!shown) { viewport.append(box); shown = true; }
       const l = Math.min(sx, x), t = Math.min(sy, y), w = Math.abs(x - sx), h = Math.abs(y - sy);
       Object.assign(box.style, { left: l + "px", top: t + "px", width: w + "px", height: h + "px" });
       const ids = new Set(before);
-      for (const [id, c] of cv.cards) {
-        if (c.kind === "pending") continue;
-        const r = c.el.getBoundingClientRect();
-        if (r.right > vr.left + l && r.left < vr.left + l + w && r.bottom > vr.top + t && r.top < vr.top + t + h) ids.add(id);
-      }
-      cvMultiSet([...ids]);
-    };
-    const up = () => { box.remove(); viewport.removeEventListener("pointermove", move); viewport.removeEventListener("pointerup", up); };
+      rects = rects || [...cv.cards].filter(([, c]) => c.kind !== "pending").map(([id, c]) => [id, c.el.getBoundingClientRect()]);
+      for (const [id, r] of rects) if (r.right > vr.left + l && r.left < vr.left + l + w && r.bottom > vr.top + t && r.top < vr.top + t + h) ids.add(id);
+      const key = [...ids].sort().join("|");
+      if (key !== last) { last = key; cvMultiSet([...ids]); }
+    });
+    const up = () => { move.flush(); box.remove(); viewport.removeEventListener("pointermove", move); viewport.removeEventListener("pointerup", up); };
     viewport.addEventListener("pointermove", move);
     viewport.addEventListener("pointerup", up);
   }
@@ -4496,18 +4545,18 @@ export function studioPage(appPath, copy = null, project = "") {
       const start = { x: e.clientX, y: e.clientY, nx: cur.x, ny: cur.y, w: cur.w, h: cur.h };
       const inside = cur.kind === "section" && !sizing ? framesIn(cur).map((it) => [it, it.x, it.y]) : [];
       try { el.setPointerCapture(e.pointerId); } catch {}
-      let moved = false;
-      const move = (ev) => {
+      let moved = false, ctx = null;
+      const group = [[cur, start.nx, start.ny], ...inside];
+      const move = perFrame((ev) => {
         const dx = (ev.clientX - start.x) / cam.z, dy = (ev.clientY - start.y) / cam.z;
         if (!moved && Math.hypot(dx, dy) * cam.z < 3) return;
-        moved = true;
+        if (!moved) { moved = true; document.body.classList.add("cv-dragging"); if (!sizing) { ctx = snapCtx(group); dragLift(group, true); } }
         if (sizing && cur.kind === "image") { cur.w = Math.max(40, Math.round(start.w + dx)); cur.h = Math.round(cur.w * start.h / start.w); } // keeps its proportions
         else if (sizing) { cur.w = Math.max(120, snap8(start.w + dx)); cur.h = Math.max(80, snap8(start.h + dy)); }
         else {
-          const group = [[cur, start.nx, start.ny], ...inside];
-          const sn = ev.ctrlKey ? {} : snapMove(group, dx, dy);
+          const sn = ev.ctrlKey ? {} : snapMove(group, dx, dy, ctx);
           cur.x = sn.bx ? Math.round(start.nx + dx + sn.bx.d) : snap8(start.nx + dx); cur.y = sn.by ? Math.round(start.ny + dy + sn.by.d) : snap8(start.ny + dy);
-          snapDraw(group, cur.x - start.nx, cur.y - start.ny, sn);
+          snapDraw(group, cur.x - start.nx, cur.y - start.ny, sn, ctx);
           for (const [it, ix, iy] of inside) {
             it.x = ix + cur.x - start.nx; it.y = iy + cur.y - start.ny;
             const card = cv.cards.get(it.id);
@@ -4516,17 +4565,21 @@ export function studioPage(appPath, copy = null, project = "") {
         }
         drawNotes();
         drawLinks();
-      };
+      });
       const up = () => {
+        move.flush();
         el.removeEventListener("pointermove", move);
         el.removeEventListener("pointerup", up);
+        el.removeEventListener("pointercancel", up);
         snapDraw();
+        dragLift(group, false);
         if (!moved) return;
         save();
         for (const [it] of inside) if (cv.copies.includes(it)) cpCall("PATCH", "/__ui-tweaks/copies/" + it.id, { x: it.x, y: it.y }).catch(() => {});
       };
       el.addEventListener("pointermove", move);
       el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
     });
     el.addEventListener("dblclick", (e) => { e.stopPropagation(); if (n.kind !== "image") editNote(n.id); });
     return el;

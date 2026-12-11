@@ -971,6 +971,13 @@ export function studioPage(appPath, copy = null, project = "") {
   .cv-img.selected { box-shadow: 0 0 0 calc(2px * var(--iz)) #0d99ff; }
   .cv-img.selected .cv-sec-size { background: linear-gradient(135deg, transparent 50%, #0d99ff 50%); }
   .cv-img .cv-sec-size { cursor: nwse-resize; }
+  .sd-frame select { width: 100%; height: 28px; margin-bottom: 8px; border-radius: 6px; border: 0; padding: 0 8px; background: rgba(var(--tk-fg, 255,255,255),.06); color: inherit; font: inherit; font-size: 12px; }
+  .sd-cmp { width: 100%; margin-top: 8px; height: 28px; border: 0; border-radius: 6px; background: rgba(var(--tk-fg, 255,255,255),.06); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+  .sd-cmp:hover { background: rgba(var(--tk-fg, 255,255,255),.1); }
+  .sd-xy { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sd-xy label { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 6px; background: rgba(var(--tk-fg, 255,255,255),.06); color: rgba(var(--tk-fg, 255,255,255),.5); font-size: 11px; }
+  .sd-xy input { flex: 1; min-width: 0; border: 0; background: none; color: rgba(var(--tk-fg, 255,255,255),.9); font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; outline: none; }
+  .sd-xy label:focus-within { box-shadow: inset 0 0 0 1px #0d99ff; }
   .viewport.multi .cv-actions { display: none !important; }
   .cv-marquee { position: absolute; z-index: 20; border: 1px solid #0d99ff; background: rgba(13,153,255,.08); pointer-events: none; }
   .cv-user .hit { stroke: transparent; pointer-events: stroke; cursor: pointer; }
@@ -3360,7 +3367,9 @@ export function studioPage(appPath, copy = null, project = "") {
           '<div class="sd-sec sd-grow"><h5>Versions</h5><div class="sd-versions"></div></div></div>' +
           '<div class="sd-pane" data-pane="code" hidden><div class="sd-sec sd-grow sd-code"></div></div>' +
           '<div class="sd-foot"><span class="sd-count"></span><button class="danger" data-a="delete" title="Delete the copy and its branch">Delete</button><button class="primary" data-a="apply" title="Put what changed into your app (the live screen updates); it’s kept on its branch too">Apply to app</button></div>'
-        : '<div class="sd-sec"><div class="sd-head"><b class="sd-name"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="open" title="Work on it at full size (or double-click it)">Open</button><button data-a="dup" title="A real copy of your app to change (or Option-drag the screen)">Duplicate</button></div></div>' +
+        : '<div class="sd-sec"><div class="sd-head"><b class="sd-name"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="open" title="Work on it at full size (or double-click it)">Open</button><button data-a="dup" title="A real copy of your app to change (or Option-drag the screen)">Duplicate</button></div><button class="sd-cmp" data-a="versions" title="Open this screen beside another branch or commit, side by side">⑂ Compare versions…</button></div>' +
+          '<div class="sd-sec sd-frame"><h5>Frame</h5><select class="sd-dev"></select><div class="sd-xy"><label>X<input data-k="x" inputmode="numeric"></label><label>Y<input data-k="y" inputmode="numeric"></label></div></div>' +
+          '<div class="sd-sec"><h5>Export</h5><div class="sd-list"><button data-a="png-copy">Copy as PNG<kbd>⇧⌘C</kbd></button><button data-a="png-save">Export PNG @2×</button></div></div>' +
           '<div class="sd-sec"><h5>Ask Claude</h5><div class="sd-ask"><textarea placeholder="Ask Claude to change this screen…"></textarea><button title="Send (⌘↵)">Ask ⌘↵</button></div><div class="sd-hint">Claude works on a copy of the screen, live beside it: your app only changes when you apply the copy.</div></div>';
       const ta = box.querySelector("textarea");
       const go = box.querySelector(".sd-ask button");
@@ -3384,9 +3393,44 @@ export function studioPage(appPath, copy = null, project = "") {
         if (a === "delete") cpDelete(cur, b);
         if (a === "open") cvOpen(cur);
         if (a === "dup") cpDuplicate(cur);
+        if (a === "versions") return compareVersions(cur);
+        if (a === "png-copy") return exportPng(cur, "copy");
+        if (a === "png-save") return exportPng(cur, "download");
         renderSide();
       });
       for (const t of box.querySelectorAll(".sd-tabs button")) t.addEventListener("click", () => sideTab(t.dataset.tab));
+      if (kind === "screen") {
+        const dev = box.querySelector(".sd-dev");
+        dev.innerHTML = options(it.device);
+        dev.addEventListener("change", () => {
+          const cur = itemById(it.id);
+          if (!cur) return;
+          cur.device = dev.value;
+          cur.turned = false;
+          delete cur.w;
+          delete cur.snap; // a new picture at the new size
+          save();
+          drawCanvas();
+          renderSide();
+        });
+        for (const inp of box.querySelectorAll(".sd-xy input")) {
+          const commit = () => {
+            const cur = itemById(it.id), v = Math.round(Number(inp.value));
+            if (!cur || !Number.isFinite(v)) return renderSide();
+            cur[inp.dataset.k] = v;
+            const c = cv.cards.get(cur.id);
+            if (c) { c.el.style.left = cur.x + "px"; c.el.style.top = cur.y + "px"; }
+            save();
+            drawLinks();
+          };
+          inp.addEventListener("keydown", (e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") { commit(); inp.blur(); }
+            if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); inp.value = Number(inp.value || 0) + (e.key === "ArrowUp" ? 1 : -1) * (e.shiftKey ? 10 : 1); commit(); }
+          });
+          inp.addEventListener("blur", commit);
+        }
+      }
       if (kind === "copy") box.querySelector(".sd-name").addEventListener("dblclick", () => { const card = cv.cards.get(it.id); if (card && card.rename) card.rename(); });
     }
     // What changes as it goes.
@@ -3395,6 +3439,9 @@ export function studioPage(appPath, copy = null, project = "") {
       const [w, h] = size(it);
       const live = cv.copies.some((c) => c.from === it.id) || (cv.wasLive && cv.wasLive.has(it.id));
       box.querySelector(".sd-meta").textContent = w + "×" + h + " · " + (live ? "live" : "picture") + " · " + (it.url || "/");
+      for (const inp of box.querySelectorAll(".sd-xy input")) if (document.activeElement !== inp) inp.value = it[inp.dataset.k];
+      const dev = box.querySelector(".sd-dev");
+      if (dev && dev.value !== it.device && BY_ID[it.device]) dev.value = it.device;
       return;
     }
     const [w, h] = it.req.size;
@@ -3723,6 +3770,33 @@ export function studioPage(appPath, copy = null, project = "") {
     drawLinks();
     note((n ? ({ section: "Section", image: "Image" }[n.kind] || "Text") : "Arrow") + " deleted.", { label: "Undo", run: () => { if (n) cvNotes().push(n); if (a) cvArrows().push(a); save(); drawNotes(); drawLinks(); } });
   }
+  // Compare a screen with another branch or commit (the Versions picker, side by side).
+  function compareVersions(a) {
+    cvOpen(a);
+    setTimeout(() => { const pop = $(".vs-pop"); if (pop.hidden) $(".vs-toggle").click(); }, 350);
+  }
+  // Export a screen as a PNG at 2×: copied to the clipboard, or downloaded.
+  async function exportPng(a, how) {
+    if (!a) return;
+    const [w, h] = size(a);
+    note("Making a PNG of “" + (a.name || a.url) + "”…");
+    const frame = await loadHidden(a.url, w, h);
+    try {
+      const t = frame.contentWindow.__uiTweaks;
+      const blob = await Promise.race([t.screenPng(2), sleep(20000).then(() => null)]);
+      if (!blob) throw new Error("the screen took too long");
+      if (how === "copy") {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        note("Copied “" + (a.name || a.url) + "” as a PNG (" + w * 2 + "×" + h * 2 + ").");
+      } else {
+        const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: String(a.name || "screen").replace(/[^\\w· -]+/g, "").trim().replace(/\\s+/g, "-") + "@2x.png" });
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+        note("Saved a PNG of “" + (a.name || a.url) + "”.");
+      }
+    } catch (err) { note("Couldn’t make the PNG: " + (err.message || err)); }
+    frame.remove();
+  }
   // Images on the board (I, paste, or drop a file): saved in .ui-tweaks/board/, shown at up to 640 wide.
   async function addBoardImage(file, at) {
     if (!file || !/^image\\/(png|jpeg|webp|gif)$/.test(file.type)) return note("Add a PNG, JPEG, WebP or GIF image.");
@@ -3919,6 +3993,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (mod && (e.key === "k" || e.key === "K" || e.key === "f" || e.key === "F")) { e.preventDefault(); return $(".sb-search input").focus(); }
     if (mod && e.key === "\\\\") { e.preventDefault(); document.querySelector(".studio").classList.toggle("panels-off"); viewport.classList.toggle("side-open", !document.querySelector(".studio").classList.contains("panels-off")); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    if (mod && e.shiftKey && e.code === "KeyC") { const a = canvas.artboards.find((x) => x.id === cv.sel); if (a) { e.preventDefault(); return exportPng(a, "copy"); } }
     if (mod && (e.key === "a" || e.key === "A")) { e.preventDefault(); return cvMultiSet([...cv.cards.keys()].filter((id) => cv.cards.get(id).kind !== "pending")); }
     if (e.altKey || mod) return;
     if (e.key === "v" || e.key === "V") setTool("select");
@@ -3990,6 +4065,9 @@ export function studioPage(appPath, copy = null, project = "") {
       { label: "Open", key: "↵", run: () => cvOpen(it) },
       { label: "Duplicate", key: "⌘D", run: () => cpDuplicate(it) },
       { label: "Zoom to it", key: "⇧2", run: () => cvFlyTo(it, true) },
+      { label: "Compare versions…", run: () => compareVersions(it) },
+      { label: "Copy as PNG", key: "⇧⌘C", run: () => exportPng(it, "copy") },
+      { label: "Export PNG…", run: () => exportPng(it, "download") },
       { label: "Delete", key: "⌫", danger: true, run: () => removeScreen(it.id) },
       { label: "Copy link", run: () => navigator.clipboard && navigator.clipboard.writeText(new URL(it.url || "/", location.origin).href).then(() => note("Link copied.")) },
     ]);
@@ -4027,7 +4105,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Copy a screen as PNG", "⇧⌘C"], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);

@@ -6507,14 +6507,43 @@
 
   // ---------- pictures for History ----------
   // The screen as an SVG (the page's markup and styles in a foreignObject), at the window's size.
-  function screenSvg() {
+  // A picture of the screen as a PNG (⇧⌘C / Export on the canvas): the SVG above with its images inlined, drawn at `scale`.
+  async function screenPng(scale = 2) {
+    const body = document.body.cloneNode(true);
+    const live = [...document.body.querySelectorAll("img")], copies = [...body.querySelectorAll("img")];
+    await Promise.all(copies.map(async (img, i) => {
+      const src = live[i] && (live[i].currentSrc || live[i].src);
+      if (!src || src.startsWith("data:")) return;
+      try {
+        const blob = await (await fetch(src)).blob();
+        const data = await new Promise((r) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(blob); });
+        img.setAttribute("src", data);
+        img.removeAttribute("srcset");
+      } catch {}
+    }));
+    // Entry animations would be caught at their first frame: jump them to the end.
+    const svg = screenSvg(body).replace("<head><style>", "<head><style>*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}</style><style>");
+    const pic = new Image();
+    pic.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+    await pic.decode();
+    const c = document.createElement("canvas");
+    c.width = innerWidth * scale;
+    c.height = innerHeight * scale;
+    const g = c.getContext("2d");
+    g.fillStyle = getComputedStyle(document.body).backgroundColor === "rgba(0, 0, 0, 0)" ? getComputedStyle(document.documentElement).backgroundColor : getComputedStyle(document.body).backgroundColor;
+    if (g.fillStyle !== "rgba(0, 0, 0, 0)") g.fillRect(0, 0, c.width, c.height);
+    g.scale(scale, scale);
+    g.drawImage(pic, 0, 0);
+    return await new Promise((r) => c.toBlob(r, "image/png"));
+  }
+  function screenSvg(clone) {
     const xml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
     const css = [];
     for (const sheet of document.styleSheets) {
       if (sheet.ownerNode && isOwn(sheet.ownerNode)) continue;
       try { css.push([...sheet.cssRules].map((r) => r.cssText).join("\n")); } catch {}
     }
-    const body = document.body.cloneNode(true);
+    const body = clone || document.body.cloneNode(true);
     body.querySelectorAll("script, ui-tweaks-overlay, iframe, video, canvas, noscript, template").forEach((n) => n.remove());
     const html = document.documentElement;
     const attrs = ["class", "style", "data-theme", "dir"].map((k) => (html.getAttribute(k) ? " " + k + '="' + xml(html.getAttribute(k)).replace(/"/g, "&quot;") + '"' : "")).join("");
@@ -7528,6 +7557,7 @@
     screenKey: () => screenKey(),
     // The screen as History pictures it (an SVG), for checking the pictures.
     screenSvg: () => screenSvg(),
+    screenPng: (scale) => screenPng(scale),
     rtl: (on) => rtlMode(on === undefined ? undefined : !!on),
     // The components on the screen, for the studio's gallery: each instance's root captured as static
     // HTML with its styles inline (as for Paper), its name and where its JSX is. Screen-sized ones are left out.

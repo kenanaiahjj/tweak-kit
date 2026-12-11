@@ -956,7 +956,13 @@ export function studioPage(appPath, copy = null, project = "") {
   .af-hint { margin: 6px 2px 0; color: rgba(var(--tk-fg, 255,255,255), .4); font-size: 11px; }
   /* On the board: sections (behind the frames), text (above), your arrows. */
   .cv-sections, .cv-texts { position: absolute; left: 0; top: 0; }
-  .cv-texts { z-index: 3; }
+  .cv-texts { z-index: 100000; }
+  body:has(.studio.on-canvas) .note { bottom: 72px; left: calc((100% - 336px) / 2 + 124px); z-index: 30; }
+  .cv-card.locked .cv-name::before { content: "🔒 "; font-size: .85em; opacity: .7; }
+  .cv-card.locked .cv-head { cursor: default; }
+  .ask-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .ask-chips button { height: 22px; padding: 0 8px; border: 0; border-radius: 11px; background: rgba(var(--tk-fg, 255,255,255),.06); color: rgba(var(--tk-fg, 255,255,255),.7); font: inherit; font-size: 11px; cursor: pointer; }
+  .ask-chips button:hover { background: rgba(var(--tk-fg, 255,255,255),.12); color: rgba(var(--tk-fg, 255,255,255),.95); }
   .cv-sec { position: absolute; --sec: rgba(var(--dot, var(--tk-fg, 255,255,255)), .05); background: var(--sec); border-radius: calc(12px * var(--iz)); box-shadow: inset 0 0 0 calc(1px * var(--iz)) rgba(var(--dot, var(--tk-fg, 255,255,255)), .1); }
   .cv-sec.selected { box-shadow: inset 0 0 0 calc(2px * var(--iz)) #0d99ff; }
   .cv-sec-name { position: absolute; left: 0; bottom: 100%; margin-bottom: calc(6px * var(--iz)); padding: calc(2px * var(--iz)) calc(8px * var(--iz)); border-radius: calc(6px * var(--iz)); background: rgba(var(--dot, var(--tk-fg, 255,255,255)), .1); color: rgba(var(--dot, var(--tk-fg, 255,255,255)), .85); font: 600 calc(12px * var(--iz))/1.5 system-ui, -apple-system, sans-serif; white-space: nowrap; cursor: default; outline: none; }
@@ -1304,7 +1310,42 @@ export function studioPage(appPath, copy = null, project = "") {
   // ---------- the canvas file ----------
   let canvas = { artboards: [], notes: [], arrows: [] };
   let version = -1, saving = null, dirty = false;
+  // Undo and redo on the canvas (⌘Z, ⇧⌘Z): every saved change to frames and the board, not new pictures.
+  const PICTURE_KEYS = new Set(["snap", "snapAt", "heading"]);
+  const undoStack = [], redoStack = [];
+  let undoBase = null;
+  function canvasShape() {
+    const json = JSON.stringify({ artboards: canvas.artboards, notes: canvas.notes || [], arrows: canvas.arrows || [], deleted: canvas.deleted || [] });
+    return { json, sig: JSON.stringify(JSON.parse(json), (k, v) => (PICTURE_KEYS.has(k) ? undefined : v)) };
+  }
+  function undoRebase() { undoBase = canvasShape(); }
+  function undoRecord() {
+    const cur = canvasShape();
+    if (undoBase && cur.sig !== undoBase.sig) { undoStack.push(undoBase); if (undoStack.length > 100) undoStack.shift(); redoStack.length = 0; }
+    undoBase = cur;
+  }
+  function undoStep(back) {
+    const from = back ? undoStack : redoStack, to = back ? redoStack : undoStack;
+    const prev = from.pop();
+    if (!prev) return note(back ? "Nothing to undo on the canvas." : "Nothing to redo.");
+    to.push(canvasShape());
+    const pics = new Map(canvas.artboards.map((a) => [a.id, a])); // keep the newest pictures
+    const st = JSON.parse(prev.json);
+    for (const a of st.artboards) { const cur = pics.get(a.id); if (cur) for (const k of PICTURE_KEYS) if (cur[k] !== undefined) a[k] = cur[k]; }
+    Object.assign(canvas, st);
+    undoBase = canvasShape();
+    cv.note = null;
+    saveRaw();
+    drawCanvas();
+    drawNotes();
+    drawLinks();
+    loadPages();
+  }
   function save() {
+    undoRecord();
+    saveRaw();
+  }
+  function saveRaw() {
     if (COPY) return; // a copy's studio shows its one screen; the canvas is the project's
     dirty = true;
     clearTimeout(saving);
@@ -1324,6 +1365,7 @@ export function studioPage(appPath, copy = null, project = "") {
       if (data.version !== version && !dirty) {
         version = data.version;
         canvas = data.canvas;
+        undoRebase(); // a change from Claude or an editor isn't yours to undo here
         render();
       }
     } catch {}
@@ -2749,7 +2791,8 @@ export function studioPage(appPath, copy = null, project = "") {
       const target = itemById(it.id);
       if (!target) return;
       // Everything selected moves together (each keeps its offset).
-      const group = (cvMultiOn() ? [...cv.multi] : [it.id]).map(itemById).filter((x) => x && !cvPending().includes(x)).map((x) => [x, x.x, x.y]);
+      const group = (cvMultiOn() ? [...cv.multi] : [it.id]).map(itemById).filter((x) => x && !x.locked && !cvPending().includes(x)).map((x) => [x, x.x, x.y]);
+      if (!group.length) return note("Locked: unlock it from its right-click menu to move it.");
       const start = { x: e.clientX, y: e.clientY, ix: target.x, iy: target.y };
       const head = e.currentTarget;
       head.setPointerCapture(e.pointerId);
@@ -2841,7 +2884,8 @@ export function studioPage(appPath, copy = null, project = "") {
   }
   function fillCard(card, it) {
     const r = itemRect(it);
-    Object.assign(card.el.style, { left: r.x + "px", top: r.y + "px" });
+    Object.assign(card.el.style, { left: r.x + "px", top: r.y + "px", zIndex: it.z ? String(1000 + it.z) : "" });
+    card.el.classList.toggle("locked", !!it.locked);
     Object.assign(card.body.style, { width: r.w + "px", height: r.h + "px" });
     if (card.kind === "copy") return fillCopy(card, it);
     if (card.kind === "screen") {
@@ -3373,6 +3417,14 @@ export function studioPage(appPath, copy = null, project = "") {
           '<div class="sd-sec"><h5>Ask Claude</h5><div class="sd-ask"><textarea placeholder="Ask Claude to change this screen…"></textarea><button title="Send (⌘↵)">Ask ⌘↵</button></div><div class="sd-hint">Claude works on a copy of the screen, live beside it: your app only changes when you apply the copy.</div></div>';
       const ta = box.querySelector("textarea");
       const go = box.querySelector(".sd-ask button");
+      // Starting points, as in Dessn: they fill the box; you send.
+      const chips = Object.assign(document.createElement("div"), { className: "ask-chips" });
+      for (const [label, text] of [["3 variants", "Create 3 variants of this screen, each a different direction."], ["All the states", "Show me all the states of this screen: empty, loading, error, and full."], ["Review and fix", "Review this screen for spacing, alignment, contrast and consistency with the rest of the app, and fix what's off."]]) {
+        const b = Object.assign(document.createElement("button"), { textContent: label, title: text });
+        b.addEventListener("click", () => { ta.value = text; ta.focus(); });
+        chips.append(b);
+      }
+      box.querySelector(".sd-ask").after(chips);
       const send = async () => {
         const cur = itemById(it.id);
         if (!cur || !ta.value.trim()) return ta.focus();
@@ -3578,11 +3630,11 @@ export function studioPage(appPath, copy = null, project = "") {
   // Delete what's selected: screens go to Recently deleted, copies keep their own Delete (their branch).
   function cvDeleteSelection() {
     const ids = [...(cv.multi || [])];
-    const screens = canvas.artboards.filter((a) => ids.includes(a.id));
+    const screens = canvas.artboards.filter((a) => ids.includes(a.id) && !a.locked);
     const vars = cvVariants().filter((v) => ids.includes(v.id));
     if (!screens.length && !vars.length) return note("Copies are deleted one at a time from their panel (that removes their branch).");
     const now = Date.now();
-    canvas.artboards = canvas.artboards.filter((a) => !ids.includes(a.id));
+    canvas.artboards = canvas.artboards.filter((a) => !screens.includes(a));
     canvas.deleted = [...(canvas.deleted || []).filter((d) => now - d.deletedAt < 30 * DAY), ...screens.map((a) => ({ ...a, deletedAt: now }))];
     for (const v of vars) cvRemove(v.id);
     cvSelect(null);
@@ -3770,6 +3822,20 @@ export function studioPage(appPath, copy = null, project = "") {
     drawLinks();
     note((n ? ({ section: "Section", image: "Image" }[n.kind] || "Text") : "Arrow") + " deleted.", { label: "Undo", run: () => { if (n) cvNotes().push(n); if (a) cvArrows().push(a); save(); drawNotes(); drawLinks(); } });
   }
+  // Lock a frame (it can't be moved or deleted until unlocked); bring it in front of or behind the others.
+  function cvLock(it) {
+    it.locked = !it.locked;
+    if (!it.locked) delete it.locked;
+    save();
+    drawCanvas();
+    note((it.name || it.url) + (it.locked ? " is locked." : " is unlocked."));
+  }
+  function cvOrder(it, dir) {
+    const zs = [...canvas.artboards, ...cvVariants()].map((x) => x.z || 0);
+    it.z = dir > 0 ? Math.max(0, ...zs) + 1 : Math.min(0, ...zs) - 1;
+    save();
+    drawCanvas();
+  }
   // Compare a screen with another branch or commit (the Versions picker, side by side).
   function compareVersions(a) {
     cvOpen(a);
@@ -3842,6 +3908,7 @@ export function studioPage(appPath, copy = null, project = "") {
   function removeScreen(id) {
     const a = canvas.artboards.find((x) => x.id === id);
     if (!a) return;
+    if (a.locked) return note("Locked: unlock it to delete it.");
     canvas.artboards = canvas.artboards.filter((x) => x.id !== id);
     canvas.deleted = [...(canvas.deleted || []).filter((d) => Date.now() - d.deletedAt < 30 * DAY), { ...a, deletedAt: Date.now() }];
     cvSelect(null);
@@ -3993,10 +4060,15 @@ export function studioPage(appPath, copy = null, project = "") {
     if (mod && (e.key === "k" || e.key === "K" || e.key === "f" || e.key === "F")) { e.preventDefault(); return $(".sb-search input").focus(); }
     if (mod && e.key === "\\\\") { e.preventDefault(); document.querySelector(".studio").classList.toggle("panels-off"); viewport.classList.toggle("side-open", !document.querySelector(".studio").classList.contains("panels-off")); return; }
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    if (mod && e.shiftKey && e.code === "KeyL") { const it = itemById(cv.sel); if (it && !cv.copies.includes(it)) { e.preventDefault(); return cvLock(it); } }
+    if (mod && e.code === "KeyZ") { e.preventDefault(); return undoStep(!e.shiftKey); }
+    if (mod && e.code === "KeyY") { e.preventDefault(); return undoStep(false); }
+    if (mod && e.key === "0") { e.preventDefault(); return zoomAt(1, openW() / 2, viewport.clientHeight / 2); }
     if (mod && e.shiftKey && e.code === "KeyC") { const a = canvas.artboards.find((x) => x.id === cv.sel); if (a) { e.preventDefault(); return exportPng(a, "copy"); } }
     if (mod && (e.key === "a" || e.key === "A")) { e.preventDefault(); return cvMultiSet([...cv.cards.keys()].filter((id) => cv.cards.get(id).kind !== "pending")); }
     if (e.altKey || mod) return;
     if (e.key === "v" || e.key === "V") setTool("select");
+    if ((e.key === "]" || e.key === "[") && cv.sel) { const it = itemById(cv.sel); if (it && !cv.copies.includes(it)) cvOrder(it, e.key === "]" ? 1 : -1); }
     if ((e.key === "t" || e.key === "T") && !e.shiftKey) setTool("text");
     if (e.shiftKey && e.code === "KeyS") { e.preventDefault(); setTool("section"); }
     if (e.shiftKey && e.code === "KeyL") { e.preventDefault(); setTool("arrow"); }
@@ -4068,7 +4140,12 @@ export function studioPage(appPath, copy = null, project = "") {
       { label: "Compare versions…", run: () => compareVersions(it) },
       { label: "Copy as PNG", key: "⇧⌘C", run: () => exportPng(it, "copy") },
       { label: "Export PNG…", run: () => exportPng(it, "download") },
-      { label: "Delete", key: "⌫", danger: true, run: () => removeScreen(it.id) },
+      "-",
+      { label: it.locked ? "Unlock" : "Lock", key: "⇧⌘L", run: () => cvLock(it) },
+      { label: "Bring to front", key: "]", run: () => cvOrder(it, 1) },
+      { label: "Send to back", key: "[", run: () => cvOrder(it, -1) },
+      "-",
+      { label: "Delete", key: "⌫", danger: true, disabled: !!it.locked, run: () => removeScreen(it.id) },
       { label: "Copy link", run: () => navigator.clipboard && navigator.clipboard.writeText(new URL(it.url || "/", location.origin).href).then(() => note("Link copied.")) },
     ]);
   }
@@ -4086,7 +4163,9 @@ export function studioPage(appPath, copy = null, project = "") {
       { label: "Refresh pictures", run: () => $(".cv-bar .cv-refresh").click() },
       "-",
       { label: "Zoom to fit", key: "⇧1", run: () => fitCanvas() },
-      { label: "Zoom to 100%", key: "⇧0", run: () => zoomAt(1, viewport.clientWidth / 2, viewport.clientHeight / 2) },
+      { label: "Zoom to 100%", key: "⌘0", run: () => zoomAt(1, openW() / 2, viewport.clientHeight / 2) },
+      { label: "Undo", key: "⌘Z", disabled: !undoStack.length, run: () => undoStep(true) },
+      { label: "Redo", key: "⇧⌘Z", disabled: !redoStack.length, run: () => undoStep(false) },
       "-",
       { label: "Add text", key: "T", run: () => setTool("text") },
       { label: "Add section", key: "⇧S", run: () => setTool("section") },
@@ -4105,7 +4184,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Copy a screen as PNG", "⇧⌘C"], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);
@@ -4904,6 +4983,7 @@ export function studioPage(appPath, copy = null, project = "") {
         const data = await fetch("/__ui-tweaks/canvas", { cache: "no-store" }).then((r) => r.json());
         canvas = data.canvas;
         version = data.version;
+        undoRebase();
       } catch {}
       // Opened from a page that isn't on the canvas yet: add it.
       if (${src} !== "/" && !canvas.artboards.some((a) => a.url === ${src})) canvas.artboards.push({ id: newId(), name: ${src}, device: (canvas.artboards[0] || {}).device || "i16", url: ${src}, ...place() });

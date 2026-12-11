@@ -957,6 +957,25 @@ export function studioPage(appPath, copy = null, project = "") {
   /* On the board: sections (behind the frames), text (above), your arrows. */
   .cv-sections, .cv-texts { position: absolute; left: 0; top: 0; }
   .cv-texts { z-index: 100000; }
+  .ins-layer { position: absolute; inset: 0; pointer-events: none; z-index: 25; overflow: hidden; }
+  .ins-layer > div { position: absolute; box-sizing: border-box; }
+  .ins-hover { box-shadow: inset 0 0 0 1px #0d99ff; }
+  .ins-pin { box-shadow: inset 0 0 0 1.5px #0d99ff; }
+  .ins-pad { border-style: solid; border-color: rgba(98, 196, 98, .32); }
+  .ins-margin { border-style: solid; border-color: rgba(246, 166, 74, .3); }
+  .ins-line { background: #f24822; }
+  .ins-tag { padding: 1px 5px; border-radius: 3px; background: #0d99ff; color: #fff; font: 600 10px/16px system-ui, -apple-system, sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ins-tag.dist { background: #f24822; }
+  .viewport[data-tool="inspect"], .viewport[data-tool="inspect"] .cv-card { cursor: crosshair; }
+  .viewport[data-tool="inspect"] .cv-actions { display: none !important; }
+  .viewport.ins-nope { cursor: not-allowed; }
+  .ins-rows { display: grid; gap: 2px; }
+  .ins-row { display: flex; justify-content: space-between; gap: 12px; height: 24px; padding: 0 6px; border: 0; border-radius: 5px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: copy; text-align: left; }
+  .ins-row span { color: rgba(var(--tk-fg, 255,255,255),.5); flex: none; }
+  .ins-row b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ins-row:hover { background: rgba(var(--tk-fg, 255,255,255),.06); }
+  .ins-css { margin: 0; padding: 8px; border-radius: 6px; background: rgba(var(--tk-fg, 255,255,255),.05); font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-all; user-select: text; }
+  .ins-copy { float: right; height: 20px; padding: 0 8px; border: 0; border-radius: 5px; background: rgba(var(--tk-fg, 255,255,255),.08); color: inherit; font: inherit; font-size: 11px; cursor: pointer; text-transform: none; letter-spacing: 0; }
   body:has(.studio.on-canvas) .note { bottom: 72px; left: calc((100% - 336px) / 2 + 124px); z-index: 30; }
   .cv-card.locked .cv-name::before { content: "🔒 "; font-size: .85em; opacity: .7; }
   .cv-card.locked .cv-head { cursor: default; }
@@ -1167,7 +1186,7 @@ export function studioPage(appPath, copy = null, project = "") {
         <div class="world"></div>
         <div class="cv-bar" hidden><b>Canvas</b><span class="cv-count"></span><button class="cv-concept primary" title="A screen for a feature your app doesn't have yet: describe it, Claude designs it in your app's look">New concept</button><button class="cv-refresh" title="Take a fresh picture of every screen">Refresh pictures</button><span class="cv-legend"><i class="code"></i>Your app<i class="lg-copy"></i>Copy (live, own branch)<i class="ex"></i>Exploration</span><span class="cv-hint">Double-click to work on a screen</span></div>
         <aside class="cv-side" hidden><div class="sd-zoom"><button class="z-out" title="Zoom out (⌘−)">−</button><button class="z-val" title="Zoom options"></button><button class="z-in" title="Zoom in (⌘+)">+</button></div><div class="sd-body"></div></aside>
-        <div class="cv-tools" hidden><button data-t="select" class="on" title="Select (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg></button><button data-t="hand" title="Hand (H, or hold Space)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button><button data-t="text" title="Text (T)"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button><button data-t="section" title="Section (⇧S): a labelled area to group frames"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 3h6"/></svg></button><button data-t="image" title="Image (I): pick one, or paste or drop it on the canvas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg></button><button data-t="arrow" title="Arrow (⇧L): drag from one frame to another"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg></button><i></i><button data-t="frame" title="Add frame: a page of your app by its address (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></button><button data-t="concept" title="New concept: describe a screen, Claude designs it in your app's look"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></button><i></i><button data-t="help" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button></div>
+        <div class="cv-tools" hidden><button data-t="select" class="on" title="Select (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg></button><button data-t="hand" title="Hand (H, or hold Space)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button><button data-t="text" title="Text (T)"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button><button data-t="section" title="Section (⇧S): a labelled area to group frames"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 3h6"/></svg></button><button data-t="inspect" title="Inspect (⇧D): sizes, spacing and type; click a layer, hover another to measure"><svg viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 12h8M12 8v8"/></svg></button><button data-t="image" title="Image (I): pick one, or paste or drop it on the canvas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg></button><button data-t="arrow" title="Arrow (⇧L): drag from one frame to another"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg></button><i></i><button data-t="frame" title="Add frame: a page of your app by its address (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></button><button data-t="concept" title="New concept: describe a screen, Claude designs it in your app's look"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></button><i></i><button data-t="help" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button></div>
         <div class="shield"></div>
       </div>
     </div>
@@ -1374,6 +1393,7 @@ export function studioPage(appPath, copy = null, project = "") {
   // ---------- camera ----------
   let cam = view.cam || { x: 60, y: 80, z: 0.5 };
   function applyCam() {
+    if (ins.layer && !ins.layer.hidden) requestAnimationFrame(insDraw);
     if (isFocus()) return layoutFocus();
     world.style.transform = "translate(" + cam.x + "px," + cam.y + "px) scale(" + cam.z + ")";
     world.style.setProperty("--iz", String(1 / cam.z));
@@ -3397,6 +3417,7 @@ export function studioPage(appPath, copy = null, project = "") {
     aside.hidden = !show;
     viewport.classList.toggle("side-open", show);
     if (!show) { side.key = null; return; }
+    if (cvTool === "inspect") return sideInspect(box);
     if (cvMultiOn()) return sideMulti(box);
     if (!kind) return sideCanvas(box);
     const key = kind + ":" + it.id;
@@ -3941,10 +3962,147 @@ export function studioPage(appPath, copy = null, project = "") {
     if (cv.sel && canvas.artboards.some((a) => a.id === cv.sel)) { e.preventDefault(); return removeScreen(cv.sel); }
   });
 
+  // ---------- Inspect (⇧D), like Dessn's (and Figma's Dev Mode) ----------
+  // Hover a screen to see a layer's size, padding and margin; click to pin it (its specs go in the panel);
+  // then hover another to measure the distance between them.
+  const ins = { pin: null, hover: null, layer: null };
+  function insFrame(e) {
+    for (const [id, card] of cv.cards) {
+      const r = card.body.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) continue;
+      const f = card.body.querySelector("iframe");
+      let doc = null;
+      try { doc = f && f.contentDocument; } catch {}
+      return { id, card, f, doc, r };
+    }
+    return null;
+  }
+  function insAt(e) {
+    const hit = insFrame(e);
+    if (!hit || !hit.doc) return hit ? { ...hit, el: null } : null;
+    const k = hit.r.width / hit.f.offsetWidth;
+    const el = hit.doc.elementFromPoint((e.clientX - hit.r.left) / k, (e.clientY - hit.r.top) / k);
+    return { ...hit, el: el && el !== hit.doc.documentElement ? el : null, k };
+  }
+  // A layer's box in viewport coordinates.
+  function insBox(t) {
+    if (!t || !t.el || !t.el.isConnected) return null;
+    const r = t.el.getBoundingClientRect(), fr = t.f.getBoundingClientRect(), vr = viewport.getBoundingClientRect(), k = fr.width / t.f.offsetWidth;
+    return { x: fr.left - vr.left + r.left * k, y: fr.top - vr.top + r.top * k, w: r.width * k, h: r.height * k, k, r };
+  }
+  function insDraw() {
+    if (!ins.layer) { ins.layer = Object.assign(document.createElement("div"), { className: "ins-layer" }); viewport.append(ins.layer); }
+    const on = cvTool === "inspect" && isCanvas();
+    ins.layer.hidden = !on;
+    if (!on) return;
+    let html = "";
+    const box = (b, cls) => '<div class="' + cls + '" style="left:' + b.x + "px;top:" + b.y + "px;width:" + b.w + "px;height:" + b.h + 'px"></div>';
+    const label = (x, y, text, cls) => '<div class="ins-tag ' + (cls || "") + '" style="left:' + x + "px;top:" + y + 'px">' + esc(text) + "</div>";
+    const px = (v) => Math.round(v * 10) / 10;
+    // Padding and margin of the hovered layer (or the pinned one), as Dev Mode tints them.
+    const show = ins.hover && ins.hover.el !== (ins.pin && ins.pin.el) ? ins.hover : ins.pin;
+    const sb = insBox(show);
+    if (sb) {
+      const cs = show.f.contentWindow.getComputedStyle(show.el), k = sb.k;
+      const p = ["Top", "Right", "Bottom", "Left"].map((d) => parseFloat(cs["padding" + d]) || 0), m = ["Top", "Right", "Bottom", "Left"].map((d) => parseFloat(cs["margin" + d]) || 0);
+      if (m.some(Boolean)) html += '<div class="ins-margin" style="left:' + (sb.x - m[3] * k) + "px;top:" + (sb.y - m[0] * k) + "px;width:" + (sb.w + (m[1] + m[3]) * k) + "px;height:" + (sb.h + (m[0] + m[2]) * k) + "px;border-width:" + m.map((v) => v * k + "px").join(" ") + '"></div>';
+      if (p.some(Boolean)) html += '<div class="ins-pad" style="left:' + sb.x + "px;top:" + sb.y + "px;width:" + sb.w + "px;height:" + sb.h + "px;border-width:" + p.map((v) => v * k + "px").join(" ") + '"></div>';
+    }
+    const pb = insBox(ins.pin), hb = insBox(ins.hover);
+    if (hb && (!pb || ins.hover.el !== ins.pin.el)) { html += box(hb, "ins-hover"); html += label(hb.x, hb.y + hb.h + 4, px(hb.r.width) + " × " + px(hb.r.height)); }
+    if (pb) { html += box(pb, "ins-pin"); html += label(pb.x, pb.y - 20, px(pb.r.width) + " × " + px(pb.r.height), "pin"); }
+    // Distances between the pinned layer and the hovered one (same screen).
+    if (pb && hb && ins.hover.el !== ins.pin.el && ins.hover.f === ins.pin.f) {
+      const a = pb.r, b = hb.r, k = pb.k, ox = pb.x - a.left * k, oy = pb.y - a.top * k;
+      const line = (x1, y1, x2, y2, d) => {
+        if (d <= 0.5) return;
+        const X = ox + Math.min(x1, x2) * k, Y = oy + Math.min(y1, y2) * k, W = Math.max(1, Math.abs(x2 - x1) * k), H = Math.max(1, Math.abs(y2 - y1) * k);
+        html += '<div class="ins-line" style="left:' + X + "px;top:" + Y + "px;width:" + W + "px;height:" + H + 'px"></div>';
+        html += label(X + W / 2 + 4, Y + H / 2 - 9, px(d), "dist");
+      };
+      const inside = (o, i) => i.left >= o.left && i.right <= o.right && i.top >= o.top && i.bottom <= o.bottom;
+      if (inside(b, a) || inside(a, b)) {
+        const [o, i] = inside(b, a) ? [b, a] : [a, b], cx = i.left + i.width / 2, cy = i.top + i.height / 2;
+        line(cx, o.top, cx, i.top, i.top - o.top); line(cx, i.bottom, cx, o.bottom, o.bottom - i.bottom);
+        line(o.left, cy, i.left, cy, i.left - o.left); line(i.right, cy, o.right, cy, o.right - i.right);
+      } else {
+        const my = (Math.max(a.top, b.top) + Math.min(a.bottom, b.bottom)) / 2, mx = (Math.max(a.left, b.left) + Math.min(a.right, b.right)) / 2;
+        const ly = Math.max(a.top, b.top) < Math.min(a.bottom, b.bottom) ? my : a.top + a.height / 2;
+        const lx = Math.max(a.left, b.left) < Math.min(a.right, b.right) ? mx : a.left + a.width / 2;
+        if (b.left >= a.right) line(a.right, ly, b.left, ly, b.left - a.right);
+        if (a.left >= b.right) line(b.right, ly, a.left, ly, a.left - b.right);
+        if (b.top >= a.bottom) line(lx, a.bottom, lx, b.top, b.top - a.bottom);
+        if (a.top >= b.bottom) line(lx, b.bottom, lx, a.top, a.top - b.bottom);
+      }
+    }
+    ins.layer.innerHTML = html;
+  }
+  viewport.addEventListener("pointermove", (e) => {
+    if (cvTool !== "inspect" || !isCanvas() || hand) return;
+    const t = insAt(e);
+    ins.hover = t && t.el ? t : null;
+    viewport.classList.toggle("ins-nope", !!(t && !t.doc));
+    insDraw();
+  });
+  viewport.addEventListener("pointerleave", () => { if (cvTool === "inspect") { ins.hover = null; insDraw(); } });
+  function insPick(e) {
+    const t = insAt(e);
+    if (t && !t.doc) return note("Copies run on their own server: open the copy (Edit) and hold ⌥ over a layer to measure it.");
+    ins.pin = t && t.el ? t : null;
+    insDraw();
+    renderSide();
+  }
+  // Its specs, as Dev Mode lists them: click a value to copy it.
+  const hex = (c) => {
+    const m = /rgba?\\(([\\d.]+),\\s*([\\d.]+),\\s*([\\d.]+)(?:,\\s*([\\d.]+))?/.exec(c || "");
+    if (!m) return c;
+    const h = "#" + [m[1], m[2], m[3]].map((v) => Math.round(+v).toString(16).padStart(2, "0")).join("").toUpperCase();
+    return m[4] !== undefined && +m[4] < 1 ? (+m[4] === 0 ? "transparent" : h + " · " + Math.round(m[4] * 100) + "%") : h;
+  };
+  function sideInspect(box) {
+    const t = ins.pin;
+    const key = "inspect:" + (t ? Math.random() : "none");
+    side.key = key;
+    if (!t || !t.el.isConnected) {
+      box.innerHTML = '<div class="sd-sec"><div class="sd-head"><b class="sd-name">Inspect</b></div><div class="sd-hint">Hover a screen to see sizes, padding (green) and margin (orange). Click a layer to pin it and see its specs here, then hover another to measure between them.</div></div><div class="sd-sec sd-grow"><div class="sd-hint">⇧D or Esc to leave Inspect. Copies: open one and hold ⌥ over a layer.</div></div>';
+      return;
+    }
+    const el = t.el, cs = t.f.contentWindow.getComputedStyle(el), r = el.getBoundingClientRect();
+    const rnd = (v) => String(Math.round(parseFloat(v) * 10) / 10);
+    const four = (pfx) => { const v = ["Top", "Right", "Bottom", "Left"].map((d) => rnd(cs[pfx + d] || 0)); return v.every((x) => x === v[0]) ? v[0] : v[0] === v[2] && v[1] === v[3] ? v[0] + " " + v[1] : v.join(" "); };
+    const rows = [];
+    const sec = (title, list) => { const l = list.filter((x) => x && x[1] !== undefined && x[1] !== "" && x[1] !== null); if (l.length) rows.push([title, l]); };
+    const name = el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + (typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\\s+/).slice(0, 2).join(".") : "");
+    sec("Layout", [["Width", rnd(r.width)], ["Height", rnd(r.height)], cs.display.includes("flex") || cs.display.includes("grid") ? ["Display", cs.display + (cs.display.includes("flex") ? " · " + cs.flexDirection : "")] : null, cs.display.includes("flex") || cs.display.includes("grid") ? ["Gap", cs.rowGap === cs.columnGap ? rnd(cs.rowGap) : rnd(cs.rowGap) + " " + rnd(cs.columnGap)] : null, cs.display.includes("flex") ? ["Align", cs.alignItems + " · " + cs.justifyContent] : null, ["Padding", four("padding")], four("margin") !== "0" ? ["Margin", four("margin")] : null]);
+    const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (hasText) sec("Typography", [["Font", cs.fontFamily.split(",")[0].replace(/["']/g, "")], ["Size", rnd(cs.fontSize)], ["Weight", cs.fontWeight], ["Line height", cs.lineHeight === "normal" ? "normal" : rnd(cs.lineHeight)], cs.letterSpacing !== "normal" ? ["Letter", cs.letterSpacing] : null, ["Colour", hex(cs.color)], cs.textAlign !== "start" ? ["Align", cs.textAlign] : null]);
+    sec("Fill", [hex(cs.backgroundColor) !== "transparent" ? ["Background", hex(cs.backgroundColor)] : null, cs.backgroundImage !== "none" ? ["Image", cs.backgroundImage.slice(0, 60) + (cs.backgroundImage.length > 60 ? "…" : "")] : null]);
+    sec("Border & radius", [parseFloat(cs.borderTopWidth) ? ["Border", rnd(cs.borderTopWidth) + " " + cs.borderTopStyle + " " + hex(cs.borderTopColor)] : null, cs.borderRadius !== "0px" ? ["Radius", cs.borderRadius] : null]);
+    sec("Effects", [cs.boxShadow !== "none" ? ["Shadow", cs.boxShadow] : null, cs.opacity !== "1" ? ["Opacity", Math.round(cs.opacity * 100) + "%"] : null, cs.backdropFilter && cs.backdropFilter !== "none" ? ["Backdrop", cs.backdropFilter] : null]);
+    // The CSS to copy, Dev Mode style.
+    const css = [["width", rnd(r.width) + "px"], ["height", rnd(r.height) + "px"]];
+    for (const p of ["display", "flex-direction", "gap", "align-items", "justify-content", "padding", "margin", ...(hasText ? ["font-family", "font-size", "font-weight", "line-height", "letter-spacing", "color"] : []), "background-color", "background-image", "border", "border-radius", "box-shadow", "opacity"]) {
+      const v = cs.getPropertyValue(p);
+      if (!v || ["normal", "none", "0px", "auto", "rgba(0, 0, 0, 0)", "1", "static", "block", "inline", "row", "stretch", "flex-start"].includes(v) || (p === "border" && v.startsWith("0px"))) continue;
+      css.push([p, v]);
+    }
+    box.innerHTML = '<div class="sd-sec"><div class="sd-head"><span class="cv-tag">Inspect</span><b class="sd-name"></b></div><div class="sd-meta"></div></div>' +
+      rows.map(([title, list]) => '<div class="sd-sec"><h5>' + title + '</h5><div class="ins-rows">' + list.map(([k, v]) => '<button class="ins-row" title="Copy"><span>' + esc(k) + "</span><b>" + esc(v) + "</b></button>").join("") + "</div></div>").join("") +
+      '<div class="sd-sec sd-grow"><h5>CSS <button class="ins-copy">Copy</button></h5><pre class="ins-css"></pre></div>';
+    box.querySelector(".sd-name").textContent = name;
+    box.querySelector(".sd-meta").textContent = (el.innerText || "").trim().replace(/\\s+/g, " ").slice(0, 60) || "In " + ((itemById(t.id) || {}).name || "this screen");
+    const text = css.map(([k, v]) => k + ": " + v + ";").join("\\n");
+    box.querySelector(".ins-css").textContent = text;
+    const copy = (v, what) => navigator.clipboard && navigator.clipboard.writeText(v).then(() => note("Copied " + what + "."));
+    box.querySelector(".ins-copy").addEventListener("click", () => copy(text, "the CSS"));
+    for (const b of box.querySelectorAll(".ins-row")) b.addEventListener("click", () => copy(b.querySelector("b").textContent, b.querySelector("span").textContent.toLowerCase()));
+  }
   // The tool bar at the bottom.
   let toolHand = false, cvTool = "select";
   function setTool(t) {
+    const was = cvTool;
     cvTool = t;
+    if (was === "inspect" || t === "inspect") { ins.pin = ins.hover = null; viewport.classList.remove("ins-nope"); insDraw(); side.key = null; renderSide(); }
     toolHand = t === "hand";
     setHand(toolHand);
     viewport.dataset.tool = t;
@@ -3956,6 +4114,7 @@ export function studioPage(appPath, copy = null, project = "") {
     // An arrow: select it (it's drawn under the frames' events).
     const hit = e.target.closest && e.target.closest(".cv-user .hit");
     if (hit && cvTool === "select") { e.stopPropagation(); return noteSelect(hit.dataset.id); }
+    if (cvTool === "inspect") { e.stopPropagation(); e.preventDefault(); return insPick(e); }
     if (!/^(text|section|arrow)$/.test(cvTool)) {
       if (cv.note && !e.target.closest(".cv-sec, .cv-text")) noteSelect(null);
       return;
@@ -4071,8 +4230,10 @@ export function studioPage(appPath, copy = null, project = "") {
     if ((e.key === "]" || e.key === "[") && cv.sel) { const it = itemById(cv.sel); if (it && !cv.copies.includes(it)) cvOrder(it, e.key === "]" ? 1 : -1); }
     if ((e.key === "t" || e.key === "T") && !e.shiftKey) setTool("text");
     if (e.shiftKey && e.code === "KeyS") { e.preventDefault(); setTool("section"); }
+    if (e.shiftKey && e.code === "KeyD") { e.preventDefault(); setTool(cvTool === "inspect" ? "select" : "inspect"); }
     if (e.shiftKey && e.code === "KeyL") { e.preventDefault(); setTool("arrow"); }
-    if (e.key === "Escape" && cvTool !== "select" && cvTool !== "hand") setTool("select");
+    if (e.key === "Escape" && cvTool === "inspect" && ins.pin) { ins.pin = null; insDraw(); renderSide(); }
+    else if (e.key === "Escape" && cvTool !== "select" && cvTool !== "hand") setTool("select");
     else if (e.key === "Escape" && cvMultiOn()) cvSelect(null);
     if (e.key === "i" || e.key === "I") pickBoardImage();
     if (e.key === "h" || e.key === "H") setTool("hand");
@@ -4184,7 +4345,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Search", "⌘K"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a copy · open a screen", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);

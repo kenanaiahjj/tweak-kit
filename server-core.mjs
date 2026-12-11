@@ -1284,6 +1284,34 @@ export function studioPage(appPath, copy = null, project = "") {
   .cv-playbar button[data-p="rec"].on::before { border-radius: 2px; animation: pb-blink 1.2s ease-in-out infinite; }
   @keyframes pb-blink { 50% { opacity: .35; } }
   @media (prefers-reduced-motion: reduce) { .cv-playbar button[data-p="rec"].on::before { animation: none; } }
+
+  /* Frame bar: the selected screen's actions, above the tool bar */
+  .cv-framebar { position: absolute; left: calc((100% - 336px) / 2); bottom: 72px; translate: -50% 0; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--pm-raise, #262626); box-shadow: 0 0 0 1px var(--pm-line, rgba(255,255,255,.08)), var(--pm-shadow, 0 8px 24px rgba(0,0,0,.4)); font: 500 12.5px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; white-space: nowrap; }
+  .cv-framebar[hidden], .editing-copy .cv-framebar, .full .cv-framebar { display: none; }
+  .panels-off .cv-framebar { left: 50%; }
+  .cv-framebar button { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--pm-text, #fff); font: inherit; cursor: pointer; transition-property: background-color, color, scale; transition-duration: .12s; }
+  .cv-framebar button:hover { background: var(--pm-hover, rgba(255,255,255,.06)); }
+  .cv-framebar button:active { scale: .96; }
+  .cv-framebar button.on { background: rgba(13,153,255,.16); color: var(--pm-text, #fff); }
+  .cv-framebar svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; color: var(--pm-muted, rgba(255,255,255,.6)); }
+  .cv-framebar button.on svg, .cv-framebar button:hover svg { color: inherit; }
+  .cv-framebar button[data-f="play"] svg { fill: currentColor; stroke-width: 1.2; }
+  .cv-framebar .fb-caret { width: 12px; height: 12px; margin-left: -2px; }
+  .cv-framebar i { width: 1px; height: 18px; margin: 0 4px; background: var(--pm-line, rgba(255,255,255,.1)); }
+  .cv-framebar .fb-ask { background: var(--pm-accent, #0d99ff); color: #fff; }
+  .cv-framebar .fb-ask svg { color: #fff; }
+  .cv-framebar .fb-ask:hover { background: #2aa5ff; }
+  .ctx-menu .ctx-h { padding: 8px 10px 4px; font-size: 11px; font-weight: 500; color: var(--pm-muted, rgba(255,255,255,.5)); }
+  .ctx-menu .ctx-h:first-child { padding-top: 4px; }
+  /* Find: frames without the text step back */
+  .cv-card { transition: opacity .15s; }
+  .cv-card.cv-dim { opacity: .22; }
+  .pages .pg-route[hidden] { display: none !important; }
+  .studio.on-canvas .pages .pg-route:has(.pg-hit) { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; height: auto; min-height: 28px; padding-block: 5px; }
+  .studio.on-canvas .pages .pg-route:has(.pg-hit)::before { top: 14px; }
+  .studio.on-canvas .pages .pg-route:has(.pg-hit) > span { flex: none; width: 100%; line-height: 16px; height: auto; }
+  .pages .pg-route .pg-hit { display: block; width: 100%; white-space: nowrap; margin-left: 0 !important; }
+  .pages .pg-route .pg-hit { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--pm-faint, rgba(255,255,255,.4)); font-size: 11.5px; margin-left: 6px; }
   /* Menus, sheets and toasts */
   .ctx-menu { padding: 5px; border-radius: 11px; background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); color: var(--pm-text); }
   .ctx-menu button { height: 28px; border-radius: 6px; font-size: 12.5px; }
@@ -1364,7 +1392,7 @@ export function studioPage(appPath, copy = null, project = "") {
         <div class="world"></div>
         <div class="cv-bar" hidden><b>Canvas</b><span class="cv-count"></span><button class="cv-concept primary" title="A screen for a feature your app doesn't have yet: describe it, Claude designs it in your app's look">New concept</button><button class="cv-refresh" title="Take a fresh picture of every screen">Refresh pictures</button><span class="cv-legend"><i class="code"></i>Your app<i class="lg-copy"></i>Copy (live, own branch)<i class="ex"></i>Exploration</span><span class="cv-hint">Double-click to work on a screen</span></div>
         <aside class="cv-side" hidden><div class="sd-zoom"><button class="z-out" title="Zoom out (⌘−)">−</button><button class="z-val" title="Zoom options"></button><button class="z-in" title="Zoom in (⌘+)">+</button></div><div class="sd-body"></div></aside>
-        <div class="cv-tools" hidden><button data-t="select" class="on" title="Select (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg></button><button data-t="hand" title="Hand (H, or hold Space)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button><button data-t="text" title="Text (T)"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button><button data-t="section" title="Section (⇧S): a labelled area to group frames"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 3h6"/></svg></button><button data-t="inspect" title="Inspect (⇧D): sizes, spacing and type; click a layer, hover another to measure"><svg viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 12h8M12 8v8"/></svg></button><button data-t="image" title="Image (I): pick one, or paste or drop it on the canvas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg></button><button data-t="arrow" title="Arrow (⇧L): drag from one frame to another"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg></button><i></i><button data-t="frame" title="Add frame: a page of your app by its address (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></button><button data-t="concept" title="New concept: describe a screen, Claude designs it in your app's look"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></button><i></i><button data-t="help" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button></div>
+        <div class="cv-tools" hidden><button data-t="select" class="on" title="Select (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg></button><button data-t="hand" title="Hand (H, or hold Space)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button><button data-t="text" title="Text (T)"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button><button data-t="section" title="Section (⇧S): a labelled area to group frames"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 3h6"/></svg></button><button data-t="inspect" title="Inspect (⇧D): sizes, spacing and type; click a layer, hover another to measure"><svg viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 12h8M12 8v8"/></svg></button><button data-t="image" title="Image (I): pick one, or paste or drop it on the canvas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg></button><button data-t="arrow" title="Arrow (⇧L): drag from one frame to another"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg></button><i></i><button data-t="frame" title="Add frame: a page of your app by its address (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></button><button data-t="concept" title="New concept: describe a screen, Claude designs it in your app's look"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></button><i></i><button data-t="help" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button></div><div class="cv-framebar" hidden></div>
         <div class="shield"></div>
       </div>
     </div>
@@ -2959,6 +2987,7 @@ export function studioPage(appPath, copy = null, project = "") {
     for (const [cid, c] of cv.cards) c.el.classList.toggle("selected", cv.multi.has(cid) || cid === id);
     viewport.classList.toggle("multi", cv.multi.size > 1);
     sbSync(true);
+    drawFrameBar();
     renderSide();
   }
   // The sidebar follows the selection, as Dessn's layers list does.
@@ -3161,7 +3190,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (cv.secEl) cv.secEl.hidden = cv.textEl.hidden = !isCanvas();
     // On the canvas the toolbar keeps what works there, and the panel steps aside (it belongs to an open screen).
     const studioEl = document.querySelector(".studio");
-    if (studioEl.classList.contains("on-canvas") !== isCanvas()) { studioEl.classList.toggle("on-canvas", isCanvas()); measureChrome(); renderSide(); loadPages(); $(".cv-tools").hidden = !isCanvas(); }
+    if (studioEl.classList.contains("on-canvas") !== isCanvas()) { studioEl.classList.toggle("on-canvas", isCanvas()); measureChrome(); renderSide(); loadPages(); $(".cv-tools").hidden = !isCanvas(); drawFrameBar(); }
     $(".canvas-toggle").hidden = isCanvas();
     $(".dup").hidden = isCanvas() || !!COPY; // on the canvas each screen has its own Duplicate
     drawCvBar();
@@ -3698,11 +3727,32 @@ export function studioPage(appPath, copy = null, project = "") {
       const go = box.querySelector(".sd-ask button");
       // Starting points, as in Dessn: they fill the box; you send.
       const chips = Object.assign(document.createElement("div"), { className: "ask-chips" });
-      for (const [label, text] of [["3 variants", "Create 3 variants of this screen, each a different direction."], ["All the states", "Show me all the states of this screen: empty, loading, error, and full."], ["Review and fix", "Review this screen for spacing, alignment, contrast and consistency with the rest of the app, and fix what's off."]]) {
+      for (const [label, text] of [["3 variants", "Create 3 variants of this screen, each a different direction."], ["All the states", "Show me all the states of this screen: empty, loading, error, and full."], ["Review and fix", "Review this screen for spacing, alignment, contrast and consistency with the rest of the app, and fix what's off."], ["Map the flow", "Map out the entire flow this screen is part of: every screen before and after it, as frames joined by arrows, including the ones that don't exist yet."]]) {
         const b = Object.assign(document.createElement("button"), { textContent: label, title: text });
         b.addEventListener("click", () => { ta.value = text; ta.focus(); });
         chips.append(b);
       }
+      // More starting points, grouped (Dessn's prompts page).
+      const more = Object.assign(document.createElement("button"), { textContent: "More…", title: "More prompts to start from" });
+      more.addEventListener("click", () => {
+        const fill = (t) => () => { ta.value = t; ta.focus(); };
+        const r = more.getBoundingClientRect();
+        ctxMenu(r.left, r.bottom + 4, [
+          { heading: "Explore" },
+          { label: "Three directions, side by side", run: fill("Design three clearly different directions for this screen, side by side, each with a one-line reason for it.") },
+          { label: "Borrow from great apps", run: fill("Look at how the best apps handle a screen like this one, and make a version that borrows what works for us.") },
+          { heading: "States and edge cases" },
+          { label: "Zero, a few, too many", run: fill("Show this screen with no items, with a few, and with far too many, and make each one work.") },
+          { label: "Messy real data", run: fill("Fill this screen with messy real-world data (very long names, missing photos, huge numbers, other languages) and fix whatever breaks.") },
+          { label: "Every role", run: fill("Show this screen as each kind of user sees it (new, regular, admin, signed out) and make each version make sense.") },
+          { heading: "Polish" },
+          { label: "Easier to scan", run: fill("Make this screen easier to scan: clearer hierarchy, grouping and emphasis, nothing new added.") },
+          { label: "Rewrite the copy", run: fill("Rewrite the text on this screen to be shorter, clearer and friendlier, in the voice of the rest of the app.") },
+          { heading: "Organise" },
+          { label: "Pull out a component", run: fill("Find the part of this screen that repeats elsewhere in the app and pull it out into a shared component.") },
+        ]);
+      });
+      chips.append(more);
       box.querySelector(".sd-ask").after(chips);
       const send = async () => {
         const cur = itemById(it.id);
@@ -4431,6 +4481,7 @@ export function studioPage(appPath, copy = null, project = "") {
     setHand(toolHand);
     viewport.dataset.tool = t;
     for (const b of document.querySelectorAll(".cv-tools [data-t]")) b.classList.toggle("on", b.dataset.t === t);
+    drawFrameBar();
   }
   // Text, Section and Arrow act on the next press on the canvas, then it's back to Select.
   viewport.addEventListener("pointerdown", (e) => {
@@ -4527,15 +4578,62 @@ export function studioPage(appPath, copy = null, project = "") {
   // The left sidebar: leave, search, the library.
   $(".sb-exit").addEventListener("click", () => $(".exit").click());
   $(".sb-name").textContent = PROJECT || "Canvas";
+  // ⌘F finds text inside the frames too (as Dessn's find): matching screens stay lit on the canvas.
+  // A screen's words, read from its picture (every screen has one, drawn or not); fetched once, then the list filters again.
+  const snapText = new Map();
+  function frameText(id) {
+    const it = itemById(id);
+    if (it && it.snap) {
+      if (!snapText.has(it.snap)) {
+        snapText.set(it.snap, "");
+        fetch(it.snap).then((r) => r.text()).then((html) => {
+          const d = new DOMParser().parseFromString(html, "text/html");
+          for (const n of d.querySelectorAll("script, style, noscript, template")) n.remove();
+          const words = [], walk = d.createTreeWalker(d.body || d.documentElement, NodeFilter.SHOW_TEXT);
+          while (walk.nextNode()) { const t = walk.currentNode.nodeValue.trim(); if (t) words.push(t); }
+          snapText.set(it.snap, words.join(" "));
+          if (($(".sb-search input").value || "").trim()) sbFilter();
+        }).catch(() => {});
+      }
+      return snapText.get(it.snap);
+    }
+    const c = cv.cards && cv.cards.get(id), f = c && c.body.querySelector("iframe");
+    try { return (f && f.contentDocument && f.contentDocument.body && f.contentDocument.body.innerText) || ""; } catch { return ""; }
+  }
   function sbFilter() {
     const q = ($(".sb-search input").value || "").trim().toLowerCase();
-    for (const b of document.querySelectorAll(".pages .pg-body .pg-route")) b.hidden = !!q && !b.textContent.toLowerCase().includes(q);
+    const hits = new Set();
+    for (const b of document.querySelectorAll(".pages .pg-body .pg-route")) {
+      const old = b.querySelector(".pg-hit");
+      if (old) old.remove();
+      const id = b.dataset.screen || b.dataset.copy;
+      const byName = !q || b.textContent.toLowerCase().includes(q);
+      let snip = "";
+      if (q && !byName && b.dataset.screen) {
+        const t = frameText(b.dataset.screen).replace(/\\s+/g, " ");
+        const at = t.toLowerCase().indexOf(q);
+        if (at >= 0) snip = (at > 14 ? "…" : "") + t.slice(Math.max(0, at - 14), at + q.length + 24).trim();
+      }
+      b.hidden = !!q && !byName && !snip;
+      if (snip) b.append(Object.assign(document.createElement("span"), { className: "pg-hit", textContent: snip }));
+      if (q && !b.hidden && id) hits.add(id);
+    }
+    if (cv.cards) for (const [id, c] of cv.cards) c.el.classList.toggle("cv-dim", !!q && !hits.has(id));
   }
   $(".sb-search input").addEventListener("input", sbFilter);
   $(".sb-search input").addEventListener("keydown", (e) => {
     e.stopPropagation();
     if (e.key === "Escape") { e.target.value = ""; sbFilter(); e.target.blur(); }
     if (e.key === "Enter") { const first = [...document.querySelectorAll(".pages .pg-body .pg-route")].find((b) => !b.hidden); if (first) first.click(); }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      // Step through the matches, as Dessn's find does.
+      e.preventDefault();
+      const rows = [...document.querySelectorAll(".pages .pg-body .pg-route")].filter((b) => !b.hidden);
+      if (!rows.length) return;
+      const at = rows.findIndex((b) => b.classList.contains("on"));
+      const next = rows[(at + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length];
+      next.click();
+    }
   });
   for (const b of document.querySelectorAll(".sb-lib [data-p]")) b.addEventListener("click", () => $("." + b.dataset.p).click());
   addEventListener("keydown", (e) => {
@@ -4588,6 +4686,7 @@ export function studioPage(appPath, copy = null, project = "") {
     for (const it of items) {
       if (it === "-") { m.append(Object.assign(document.createElement("hr"))); continue; }
       if (!it) continue;
+      if (it.heading) { m.append(Object.assign(document.createElement("div"), { className: "ctx-h", textContent: it.heading })); continue; }
       const b = Object.assign(document.createElement("button"), { className: it.danger ? "danger" : "" });
       b.disabled = !!it.disabled;
       b.innerHTML = "<span></span><kbd></kbd>";
@@ -4599,6 +4698,13 @@ export function studioPage(appPath, copy = null, project = "") {
     m.hidden = false;
     m.style.left = Math.min(x, innerWidth - m.offsetWidth - 8) + "px";
     m.style.top = Math.min(y, innerHeight - m.offsetHeight - 8) + "px";
+  }
+  // A menu that opens upward from a button in a bottom bar.
+  function menuAbove(btn, items) {
+    const r = btn.getBoundingClientRect();
+    ctxMenu(r.left, r.top, items);
+    const m = $(".ctx-menu");
+    m.style.top = Math.max(8, r.top - m.offsetHeight - 6) + "px";
   }
   addEventListener("pointerdown", (e) => { const m = $(".ctx-menu"); if (m && !m.hidden && !e.target.closest(".ctx-menu")) m.hidden = true; }, true);
   addEventListener("blur", () => { const m = $(".ctx-menu"); if (m) m.hidden = true; });
@@ -4745,6 +4851,44 @@ export function studioPage(appPath, copy = null, project = "") {
     wait.append(box);
     card.body.append(wait);
   }
+  // ---------- Frame bar (Dessn's bar for the selected frame) ----------
+  function drawFrameBar() {
+    const bar = $(".cv-framebar");
+    if (!bar) return;
+    const it = cv.sel && cv.multi.size <= 1 ? itemById(cv.sel) : null;
+    const show = isCanvas() && !!it && canvas.artboards.includes(it);
+    bar.hidden = !show;
+    if (!show) return;
+    const playing = cv.play === it.id;
+    bar.innerHTML =
+      '<button data-f="play" class="' + (playing ? "on" : "") + '" title="' + (playing ? "Stop playing (Esc)" : "Use the screen right here (↵)") + '"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg>' + (playing ? "Stop" : "Play") + "</button>" +
+      '<button data-f="point" class="' + (cvTool === "point" ? "on" : "") + '" title="Point at parts to ask Claude about (E)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg>Select</button>' +
+      '<button data-f="extract" title="Extract current state · Record flow"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Extract<svg class="fb-caret" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></button>' +
+      '<i></i><button data-f="ask" class="fb-ask" title="Ask Claude about this screen (⌘↵)"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Ask Claude</button>';
+  }
+  // Wait for a played screen to load, then run f.
+  async function whenPlaying(id, f) {
+    for (let i = 0; i < 80; i++) {
+      const c = cv.cards.get(id), fr = c && c.body.querySelector("iframe");
+      try { if (cv.play === id && fr && fr.contentWindow.__uitSnapshot && fr.contentDocument.readyState === "complete") return f(c); } catch {}
+      await sleep(150);
+    }
+  }
+  $(".cv-framebar").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    const it = itemById(cv.sel);
+    if (!b || !it) return;
+    const f = b.dataset.f;
+    if (f === "play") cvPlay(cv.play === it.id ? null : it.id);
+    if (f === "point") setTool(cvTool === "point" ? "select" : "point");
+    if (f === "ask") sideAsk();
+    if (f === "extract") menuAbove(b, [
+      { label: "Extract current state", run: () => { if (cv.play === it.id) return playExtract(); cvPlay(it.id); note("Playing: use the screen, then Extract current state again to keep what it shows."); } },
+      { label: cv.rec ? "Stop recording" : "Record flow", run: () => { if (cv.rec) return playRecord(false); if (cv.play !== it.id) cvPlay(it.id); whenPlaying(it.id, () => playRecord(true)); } },
+    ]);
+    drawFrameBar();
+  });
+
   // ---------- Play (Dessn's ↵ on a frame) ----------
   // The screen runs in place. Extract current state turns what's showing into a new frame beside it;
   // Record flow does that after every tap or page change, with arrows between the steps.
@@ -4753,6 +4897,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (id && cv.live) cpLive(null);
     cv.play = id || null;
     drawCanvas();
+    drawFrameBar();
     if (id) { const it = itemById(id); if (it) cvFlyTo(it, true); }
   }
   function drawPlayBar(card, it) {

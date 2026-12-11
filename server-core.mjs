@@ -1394,6 +1394,8 @@ export function studioPage(appPath, copy = null, project = "") {
   .th-new .th-foot .th-send { margin-left: auto; }
   .th-new .th-foot .th-send:disabled { opacity: .4; cursor: default; }
   .cv-snap { position: absolute; z-index: 40; background: #f24e6b; pointer-events: none; }
+  .cv-snap.cv-gap { background: #f24e6b; opacity: .9; }
+  .cv-snap.cv-gap-n { padding: 1px 5px; border-radius: 4px; background: #f24e6b; color: #fff; font: 600 11px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; transform-origin: 0 0; }
   .th-row .th-dot.th-s-running ~ .th-at, .th-row .th-dot.th-s-waiting ~ .th-at { color: var(--pm-accent, #0d99ff); }
   /* Menus, sheets and toasts */
   .ctx-menu { padding: 5px; border-radius: 11px; background: var(--pm-raise); box-shadow: 0 0 0 1px var(--pm-line), var(--pm-shadow); color: var(--pm-text); }
@@ -3298,9 +3300,38 @@ export function studioPage(appPath, copy = null, project = "") {
   function snapDraw(group, dx, dy, sn) {
     if (!cv.layer) return;
     for (const l of cv.layer.querySelectorAll(".cv-snap")) l.remove();
-    if (!group || !sn || !(sn.bx || sn.by)) return;
+    if (!group || !sn) return;
     const box = movedBox(group, dx, dy), others = snapOthers(group), t = 1 / cam.z;
-    const line = (x, y, w, h) => cv.layer.append(Object.assign(document.createElement("div"), { className: "cv-snap", style: "left:" + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px" }));
+    const line = (x, y, w, h, cls) => cv.layer.append(Object.assign(document.createElement("div"), { className: "cv-snap" + (cls || ""), style: "left:" + x + "px;top:" + y + "px;width:" + w + "px;height:" + h + "px" }));
+    // The gap to the nearest frame on each side that it faces, measured as in Dessn (a line and the number).
+    const tag = (x, y, n) => cv.layer.append(Object.assign(document.createElement("div"), { className: "cv-snap cv-gap-n", textContent: Math.round(n), style: "left:" + x + "px;top:" + y + "px;transform:scale(" + t + ") translate(-50%,-50%)" }));
+    const over = (a0, a1, b0, b1) => Math.min(a1, b1) - Math.max(a0, b0);
+    const near = { l: null, r: null, u: null, d: null };
+    for (const o of others) {
+      if (over(box.y, box.y + box.h, o.y, o.y + o.h) > 0) {
+        const gl = box.x - (o.x + o.w), gr = o.x - (box.x + box.w);
+        if (gl > 0 && (!near.l || gl < near.l.g)) near.l = { g: gl, o };
+        if (gr > 0 && (!near.r || gr < near.r.g)) near.r = { g: gr, o };
+      }
+      if (over(box.x, box.x + box.w, o.x, o.x + o.w) > 0) {
+        const gu = box.y - (o.y + o.h), gd = o.y - (box.y + box.h);
+        if (gu > 0 && (!near.u || gu < near.u.g)) near.u = { g: gu, o };
+        if (gd > 0 && (!near.d || gd < near.d.g)) near.d = { g: gd, o };
+      }
+    }
+    for (const [k, n] of Object.entries(near)) {
+      if (!n || n.g > 1600) continue;
+      const o = n.o;
+      if (k === "l" || k === "r") {
+        const y = (Math.max(box.y, o.y) + Math.min(box.y + box.h, o.y + o.h)) / 2, x0 = k === "l" ? o.x + o.w : box.x + box.w;
+        line(x0, y - t / 2, n.g, t, " cv-gap");
+        tag(x0 + n.g / 2, y, n.g);
+      } else {
+        const x = (Math.max(box.x, o.x) + Math.min(box.x + box.w, o.x + o.w)) / 2, y0 = k === "u" ? o.y + o.h : box.y + box.h;
+        line(x - t / 2, y0, t, n.g, " cv-gap");
+        tag(x, y0 + n.g / 2, n.g);
+      }
+    }
     // A line for every edge or centre now lined up (left and centre can both match), across all the frames on it.
     if (sn.bx) for (const at of xs(box)) {
       const on = others.filter((o) => xs(o).some((v) => Math.abs(v - at) < 0.5));

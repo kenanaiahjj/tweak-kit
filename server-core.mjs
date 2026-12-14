@@ -945,6 +945,15 @@ export function studioPage(appPath, copy = null, project = "") {
   .cv-tools { position: absolute; left: calc((100% - 336px) / 2); bottom: 16px; translate: -50% 0; z-index: 5; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 12px; background: var(--tk-n262626, #262626); box-shadow: 0 0 0 1px rgba(var(--tk-fg, 255,255,255), .1), 0 8px 24px rgba(0,0,0,calc(.4 * var(--tk-sh, 1))); }
   .cv-tools[hidden], .editing-copy .cv-tools, .full .cv-tools { display: none; }
   .panels-off .cv-tools { left: 50%; }
+  /* Where you are, and the way out of the canvas: Canvas, one Screen at full size, or Versions side by side. */
+  .cv-views { position: absolute; left: calc((100% - 336px) / 2); top: 12px; translate: -50% 0; z-index: 5; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--tk-n262626, #262626); box-shadow: 0 0 0 1px rgba(var(--tk-fg, 255,255,255), .1), 0 4px 16px rgba(0,0,0,calc(.25 * var(--tk-sh, 1))); font: 500 12.5px/1 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+  .cv-views[hidden], .editing-copy .cv-views, .full .cv-views { display: none; }
+  .panels-off .cv-views { left: 50%; }
+  .cv-views button { height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent; color: rgba(var(--tk-fg, 255,255,255), .7); font: inherit; cursor: pointer; transition-property: background-color, color, scale; transition-duration: .12s; }
+  .cv-views button:hover { background: rgba(var(--tk-fg, 255,255,255), .08); color: var(--tk-hi, #fff); }
+  .cv-views button.on { background: rgba(var(--tk-fg, 255,255,255), .12); color: var(--tk-hi, #fff); }
+  .cv-views button:active { scale: .96; }
+  .cv-views button:disabled { opacity: .4; cursor: default; }
   .cv-tools button { width: 34px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: rgba(var(--tk-fg, 255,255,255), .75); cursor: pointer; transition: background-color .15s, color .15s; }
   .cv-tools button:hover { background: rgba(var(--tk-fg, 255,255,255), .08); color: var(--tk-hi, #fff); }
   .cv-tools button.on { background: #0d99ff; color: #fff; }
@@ -1494,7 +1503,7 @@ export function studioPage(appPath, copy = null, project = "") {
         <div class="world"></div>
         <div class="cv-bar" hidden><b>Canvas</b><span class="cv-count"></span><button class="cv-concept primary" title="A screen for a feature your app doesn't have yet: describe it, Claude designs it in your app's look">New concept</button><button class="cv-refresh" title="Take a fresh picture of every screen">Refresh pictures</button><span class="cv-legend"><i class="code"></i>Your app<i class="lg-copy"></i>Copy (live, own branch)<i class="ex"></i>Exploration</span><span class="cv-hint">Double-click to work on a screen</span></div>
         <aside class="cv-side" hidden><div class="sd-zoom"><button class="z-out" title="Zoom out (⌘−)">−</button><button class="z-val" title="Zoom options"></button><button class="z-in" title="Zoom in (⌘+)">+</button></div><div class="sd-body"></div></aside>
-        <div class="cv-tools" hidden><button data-t="select" class="on" title="Select (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg></button><button data-t="hand" title="Hand (H, or hold Space)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button><button data-t="text" title="Text (T)"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button><button data-t="section" title="Section (⇧S): a labelled area to group frames"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 3h6"/></svg></button><button data-t="inspect" title="Inspect (⇧D): sizes, spacing and type; click a layer, hover another to measure"><svg viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 12h8M12 8v8"/></svg></button><button data-t="image" title="Image (I): pick one, or paste or drop it on the canvas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg></button><button data-t="arrow" title="Arrow (⇧L): drag from one frame to another"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg></button><i></i><button data-t="frame" title="Add frame: a page of your app by its address (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></button><button data-t="concept" title="New concept: describe a screen, Claude designs it in your app's look"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></button><i></i><button data-t="help" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button></div><div class="cv-framebar" hidden></div><div class="cv-fullhud" hidden></div>
+        <div class="cv-tools" hidden><button data-t="select" class="on" title="Select (V)"><svg viewBox="0 0 24 24"><path d="M5 3l6.5 17 2.4-7.1L21 10.5z"/></svg></button><button data-t="hand" title="Hand (H, or hold Space)"><svg viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button><button data-t="text" title="Text (T)"><svg viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6"/></svg></button><button data-t="section" title="Section (⇧S): a labelled area to group frames"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 3h6"/></svg></button><button data-t="inspect" title="Inspect (⇧D): sizes, spacing and type; click a layer, hover another to measure"><svg viewBox="0 0 24 24"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/><path d="M8 12h8M12 8v8"/></svg></button><button data-t="image" title="Image (I): pick one, or paste or drop it on the canvas"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg></button><button data-t="arrow" title="Arrow (⇧L): drag from one frame to another"><svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9"/></svg></button><i></i><button data-t="frame" title="Add frame: a page of your app by its address (A)"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></button><button data-t="concept" title="New concept: describe a screen, Claude designs it in your app's look"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/></svg></button><i></i><button data-t="help" title="Keyboard shortcuts (?)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></button></div><div class="cv-framebar" hidden></div><div class="cv-fullhud" hidden></div><div class="cv-views" hidden><button data-v="canvas" class="on" title="Every screen on one board">Canvas</button><button data-v="screen" title="Work on the selected screen at full size: inspect and change its layers (or double-click it). Canvas or Esc comes back">Screen</button><button data-v="versions" title="The selected screen beside another branch or commit, side by side">Versions</button></div>
         <div class="shield"></div>
       </div>
     </div>
@@ -3702,7 +3711,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (cv.secEl) cv.secEl.hidden = cv.textEl.hidden = !isCanvas();
     // On the canvas the toolbar keeps what works there, and the panel steps aside (it belongs to an open screen).
     const studioEl = document.querySelector(".studio");
-    if (studioEl.classList.contains("on-canvas") !== isCanvas()) { studioEl.classList.toggle("on-canvas", isCanvas()); measureChrome(); renderSide(); loadPages(); $(".cv-tools").hidden = !isCanvas(); drawFrameBar(); }
+    if (studioEl.classList.contains("on-canvas") !== isCanvas()) { studioEl.classList.toggle("on-canvas", isCanvas()); measureChrome(); renderSide(); loadPages(); $(".cv-tools").hidden = !isCanvas(); if ($(".cv-views")) $(".cv-views").hidden = !isCanvas() || !!COPY; drawFrameBar(); }
     $(".canvas-toggle").hidden = isCanvas();
     $(".dup").hidden = isCanvas() || !!COPY; // on the canvas each screen has its own Duplicate
     drawCvBar();
@@ -5892,6 +5901,21 @@ export function studioPage(appPath, copy = null, project = "") {
     if (first) setTimeout(fitCanvas, 0);
   }
   $(".canvas-toggle").addEventListener("click", toCanvas);
+  // The screen the Screen and Versions switches open: the one selected (or what a selected copy or
+  // variation came from), else the last one open, else the first.
+  function viewTarget() {
+    const it = itemById(cv.sel);
+    return (it && cv.copies.includes(it) ? rootArtboard(itemById(it.from)) : rootArtboard(it)) || canvas.artboards.find((a) => a.id === view.focus) || canvas.artboards[0] || null;
+  }
+  $(".cv-views").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const a = viewTarget();
+    if (b.dataset.v === "canvas") return;
+    if (!a) return note("Add a frame first (A).");
+    if (b.dataset.v === "screen") cvOpen(a);
+    else compareVersions(a);
+  });
   $(".dup").addEventListener("click", () => cpDuplicate(canvas.artboards.find((a) => a.id === focusedId())));
   // Esc from a screen goes back to the canvas (when nothing else is open to close first).
   addEventListener("keydown", (e) => {

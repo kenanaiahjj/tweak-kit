@@ -692,7 +692,12 @@ export function studioPage(appPath, copy = null, project = "") {
   .pages .lyr-tabs button:hover { background: transparent; color: var(--tk-hi, #fff); }
   .pages .lyr-tabs button.on { background: rgba(var(--tk-fg, 255,255,255), .1); color: var(--tk-hi, #fff); }
   .studio.on-canvas .pages .lyr-tabs, .studio.on-canvas .pages .lyr-body, .pages:not(.lt-layers) .lyr-body, .studio:not(.on-canvas) .pages.lt-layers .pg-body { display: none; }
-  .lyr-body { margin: 0 -6px; font-size: 12px; }
+  .lyr-body { position: relative; margin: 0 -6px; font-size: 12px; }
+  .lyr-body.lyr-dragging, .lyr-body.lyr-dragging .lyr-row { cursor: grabbing; }
+  .pages .lyr-body button.lyr-row.lyr-src { opacity: .45; }
+  .lyr-line { position: absolute; right: 6px; height: 2px; border-radius: 1px; background: #0d99ff; pointer-events: none; }
+  .lyr-line::before { content: ""; position: absolute; left: -4px; top: -2px; width: 6px; height: 6px; box-sizing: border-box; border: 1.5px solid #0d99ff; border-radius: 50%; background: var(--bar); }
+  .lyr-line[hidden] { display: none; }
   .pages .lyr-body button.lyr-row { gap: 5px; height: 26px; padding-top: 0; padding-bottom: 0; padding-right: 8px; border-radius: 6px; color: rgba(var(--tk-fg, 255,255,255), .8); white-space: nowrap; }
   .pages .lyr-body button.lyr-row:hover { background: rgba(var(--tk-fg, 255,255,255), .06); }
   .pages .lyr-body button.lyr-row.on { background: rgba(13,153,255,.2); color: var(--tk-hi, #fff); }
@@ -2496,9 +2501,44 @@ export function studioPage(appPath, copy = null, project = "") {
     if (!box || box.dataset.ready) return;
     box.dataset.ready = "1";
     const nodeOf = (e) => { const r = e.target.closest(".lyr-row"); return r ? lyr.rows[+r.dataset.i] : null; };
+    // Drag a row onto a sibling's row to reorder them (a line shows where it lands; other rows refuse).
+    let drag = null, justDragged = false;
+    box.addEventListener("pointerdown", (e) => {
+      const n = nodeOf(e);
+      if (!n || e.button !== 0 || e.target.closest(".lc")) return;
+      drag = { n, x: e.clientX, y: e.clientY, on: false, to: null, after: false };
+    });
+    addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+      if (!drag.on) { drag.on = true; box.classList.add("lyr-dragging"); const r = box.querySelector('.lyr-row[data-i="' + lyr.rows.indexOf(drag.n) + '"]'); if (r) r.classList.add("lyr-src"); }
+      let line = box.querySelector(".lyr-line");
+      if (!line) box.append((line = Object.assign(document.createElement("div"), { className: "lyr-line" })));
+      const row = document.elementFromPoint(e.clientX, e.clientY)?.closest(".lyr-row");
+      const tgt = row && box.contains(row) ? lyr.rows[+row.dataset.i] : null;
+      drag.to = tgt && tgt !== drag.n && tgt.parentElement === drag.n.parentElement ? tgt : null;
+      line.hidden = !drag.to;
+      if (!drag.to) return;
+      const rr = row.getBoundingClientRect(), br = box.getBoundingClientRect();
+      drag.after = e.clientY > rr.top + rr.height / 2;
+      Object.assign(line.style, { top: (drag.after ? rr.bottom : rr.top) - br.top - 1 + "px", left: parseFloat(row.style.paddingLeft) + 18 + "px" });
+    });
+    addEventListener("pointerup", () => {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      box.classList.remove("lyr-dragging");
+      box.querySelector(".lyr-line")?.remove();
+      for (const r of box.querySelectorAll(".lyr-src")) r.classList.remove("lyr-src");
+      if (!d.on) return;
+      justDragged = true;
+      setTimeout(() => (justDragged = false), 0);
+      const { t } = lyrApi();
+      if (d.to && t && t.moveLayer(d.n, d.to, d.after)) { note("Moved. Undo in the Design panel puts it back; Build puts it in the code."); lyrDraw(true); }
+    });
     box.addEventListener("click", (e) => {
       const n = nodeOf(e), { t } = lyrApi();
-      if (!n || !t) return;
+      if (!n || !t || justDragged) return;
       const lc = e.target.closest(".lc");
       if (lc && lc.firstChild) {
         const was = lc.parentElement.classList.contains("open");

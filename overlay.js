@@ -7570,6 +7570,14 @@
     hoverEl: (n) => { state.hovered = n || null; render(); },
     get selected() { return state.selected; },
     isOwn: (n) => isOwn(n),
+    // Drag a layer before or after a sibling in the studio's Layers tree (an ordinary, undoable move).
+    moveLayer: (n, target, after) => {
+      if (!n || !target || n === target || n.parentElement !== target.parentElement) return false;
+      const list = kids(n.parentElement).filter((c) => c !== n);
+      const ok = moveElement(n, list.indexOf(target) + (after ? 1 : 0));
+      select(n);
+      return ok;
+    },
     // The studio's canvas: double-clicking a screen goes straight to the layer under the pointer (page px).
     pickAt: (x, y) => {
       const el = document.elementsFromPoint(x, y).find((n) => !isOwn(n) && n !== document.body && n !== document.documentElement);

@@ -926,6 +926,13 @@ export function studioPage(appPath, copy = null, project = "") {
   .cv-side .sw.pick { background: conic-gradient(#f87171, #fbbf24, #4ade80, #60a5fa, #c084fc, #f87171); overflow: hidden; }
   .cv-side .sw.pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .cv-side .sw.on { box-shadow: 0 0 0 2px var(--tk-n212121, #212121), 0 0 0 4px #0d99ff; }
+  .cv-side .sd-align { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; margin: 0 -4px; }
+  .cv-side .sd-align button { height: 30px; display: grid; place-items: center; border-radius: 6px; background: transparent; color: rgba(var(--tk-fg, 255,255,255), .75); }
+  .cv-side .sd-align button:hover { background: rgba(var(--tk-fg, 255,255,255), .08); color: rgba(var(--tk-fg, 255,255,255), 1); }
+  .cv-side .sd-align button:active { scale: .96; }
+  .cv-side .sd-align svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+  .cv-selbox { position: absolute; z-index: 35; pointer-events: none; box-shadow: 0 0 0 calc(1px * var(--iz)) #0d99ff; }
+  .cv-selbox span { position: absolute; left: 50%; top: 100%; transform: translate(-50%, calc(8px * var(--iz))) scale(var(--iz)); transform-origin: 50% 0; padding: 1px 6px; border-radius: 4px; background: #0d99ff; color: #fff; font: 500 11px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .cv-side .sd-list { display: flex; flex-direction: column; margin: 0 -8px; }
   .cv-side .sd-list button { display: flex; justify-content: space-between; height: 30px; padding: 0 8px; border-radius: 6px; background: transparent; color: rgba(var(--tk-fg, 255,255,255), .85); text-align: left; }
   .cv-side .sd-list button:hover { background: rgba(var(--tk-fg, 255,255,255), .07); }
@@ -3318,6 +3325,7 @@ export function studioPage(appPath, copy = null, project = "") {
   function cvMultiSet(ids) {
     cv.multi = new Set(ids);
     cvSelect(ids.length === 1 ? ids[0] : null, true);
+    drawSelBox();
     for (const [cid, c] of cv.cards) c.el.classList.toggle("selected", cv.multi.has(cid));
   }
   const cvMultiOn = () => cv.multi && cv.multi.size > 1;
@@ -3744,6 +3752,20 @@ export function studioPage(appPath, copy = null, project = "") {
     const m = cv.layer.querySelector("#cv-head");
     m.setAttribute("markerWidth", 9 / z);
     m.setAttribute("markerHeight", 9 / z);
+    drawSelBox();
+  }
+  // Several selected: one box around them all with its size under it, as in Dessn.
+  function drawSelBox() {
+    if (!cv.layer) return;
+    let b = cv.layer.querySelector(".cv-selbox");
+    const items = cvMultiOn() ? [...cv.multi].map(itemById).filter(Boolean) : [];
+    if (items.length < 2) { if (b) b.hidden = true; return; }
+    if (!b) { b = Object.assign(document.createElement("div"), { className: "cv-selbox" }); b.innerHTML = "<span></span>"; cv.layer.append(b); }
+    const rs = items.map(itemRect), x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
+    const w = Math.max(...rs.map((r) => r.x + r.w)) - x, h = Math.max(...rs.map((r) => r.y + r.h)) - y;
+    b.hidden = false;
+    Object.assign(b.style, { left: x + "px", top: y + "px", width: w + "px", height: h + "px" });
+    b.firstChild.textContent = Math.round(w) + " × " + Math.round(h);
   }
   function drawCvBar() {
     const bar = $(".cv-bar");
@@ -4166,6 +4188,7 @@ export function studioPage(appPath, copy = null, project = "") {
     return true;
   }
   function renderSide() {
+    drawSelBox();
     const aside = $(".cv-side");
     const box = aside.querySelector(".sd-body");
     const it = cv.sel ? itemById(cv.sel) : null;
@@ -4495,6 +4518,44 @@ export function studioPage(appPath, copy = null, project = "") {
     save();
     drawCanvas();
   }
+  // Align and distribute what's selected (Dessn's align bar; ⌥A ⌥H ⌥D, ⌥W ⌥V ⌥S, ⌥⇧H ⌥⇧V).
+  function cvAlign(how) {
+    const items = [...(cv.multi || [])].map(itemById).filter((x) => x && !x.locked && !cvPending().includes(x));
+    if (items.length < 2) return;
+    const rs = new Map(items.map((i) => [i, itemRect(i)])), all = [...rs.values()];
+    const L = Math.min(...all.map((r) => r.x)), T = Math.min(...all.map((r) => r.y));
+    const R = Math.max(...all.map((r) => r.x + r.w)), B = Math.max(...all.map((r) => r.y + r.h));
+    if (how === "dh" || how === "dv") {
+      if (items.length < 3) return note("Distribute needs three or more.");
+      const hz = how === "dh";
+      items.sort((a, b) => (hz ? a.x - b.x : a.y - b.y));
+      const total = items.reduce((t, i) => t + (hz ? rs.get(i).w : rs.get(i).h), 0);
+      const gap = ((hz ? R - L : B - T) - total) / (items.length - 1);
+      let at = hz ? L : T;
+      for (const i of items) { if (hz) i.x = Math.round(at); else i.y = Math.round(at); at += (hz ? rs.get(i).w : rs.get(i).h) + gap; }
+    } else for (const [i, r] of rs) {
+      if (how === "l") i.x = L;
+      if (how === "c") i.x = Math.round((L + R) / 2 - r.w / 2);
+      if (how === "r") i.x = R - r.w;
+      if (how === "t") i.y = T;
+      if (how === "m") i.y = Math.round((T + B) / 2 - r.h / 2);
+      if (how === "b") i.y = B - r.h;
+    }
+    for (const i of items) if (cv.copies.includes(i)) cpCall("PATCH", "/__ui-tweaks/copies/" + i.id, { x: i.x, y: i.y }).catch(() => {});
+    save();
+    drawCanvas();
+    drawLinks();
+  }
+  const ALIGN_ICONS = [
+    ["l", "Align left (⌥A)", "M4 3v18M8 7h10v4H8zM8 13h6v4H8z"],
+    ["c", "Align centres (⌥H)", "M12 3v18M6 7h12v4H6zM8 13h8v4H8z"],
+    ["r", "Align right (⌥D)", "M20 3v18M6 7h10v4H6zM10 13h6v4h-6z"],
+    ["t", "Align tops (⌥W)", "M3 4h18M7 8h4v10H7zM13 8h4v6h-4z"],
+    ["m", "Align middles (⌥V)", "M3 12h18M7 6h4v12H7zM13 8h4v8h-4z"],
+    ["b", "Align bottoms (⌥S)", "M3 20h18M7 6h4v10H7zM13 10h4v6h-4z"],
+    ["dh", "Space evenly across (⌥⇧H)", "M4 4v16M20 4v16M10 8h4v8h-4z"],
+    ["dv", "Space evenly down (⌥⇧V)", "M4 4h16M4 20h16M8 10h8v4H8z"],
+  ];
   function sideMulti(box) {
     const ids = [...cv.multi];
     const key = "multi:" + ids.sort().join(",");
@@ -4502,11 +4563,13 @@ export function studioPage(appPath, copy = null, project = "") {
     side.key = key;
     const n = ids.length, ns = ids.filter((id) => canvas.artboards.some((a) => a.id === id)).length;
     box.innerHTML = '<div class="sd-sec"><div class="sd-head"><b class="sd-name"></b></div><div class="sd-meta"></div></div>' +
+      '<div class="sd-sec"><h5>Align</h5><div class="sd-align">' + ALIGN_ICONS.map(([k, t, d]) => '<button data-al="' + k + '" title="' + t + '" aria-label="' + t + '"><svg viewBox="0 0 24 24"><path d="' + d + '"/></svg></button>').join("") + "</div></div>" +
       '<div class="sd-sec"><h5>Arrange</h5><div class="sd-list"><button data-m="row">In a row</button><button data-m="col">In a column</button><button data-m="section">Wrap in a section</button></div></div>' +
       '<div class="sd-sec sd-grow"><div class="sd-hint">Drag any of them by its name to move them together. ⇧-click to add or take one out; Esc to clear.</div></div>' +
       '<div class="sd-foot"><span class="sd-count"></span><button class="danger" data-m="delete"' + (ns ? "" : " disabled") + '>Delete</button></div>';
     box.querySelector(".sd-name").textContent = n + " selected";
     box.querySelector(".sd-meta").textContent = ns + " screen" + (ns === 1 ? "" : "s") + (n - ns ? " · " + (n - ns) + " other" : "");
+    for (const b of box.querySelectorAll("[data-al]")) b.onclick = () => cvAlign(b.dataset.al);
     box.querySelector('[data-m="row"]').onclick = () => cvArrange("row");
     box.querySelector('[data-m="col"]').onclick = () => cvArrange("col");
     box.querySelector('[data-m="delete"]').onclick = () => cvDeleteSelection();
@@ -5149,6 +5212,10 @@ export function studioPage(appPath, copy = null, project = "") {
     if (mod && e.key === "0") { e.preventDefault(); return zoomAt(1, openW() / 2, viewport.clientHeight / 2); }
     if (mod && e.shiftKey && e.code === "KeyC") { const a = canvas.artboards.find((x) => x.id === cv.sel); if (a) { e.preventDefault(); return exportPng(a, "copy"); } }
     if (mod && (e.key === "a" || e.key === "A")) { e.preventDefault(); return cvMultiSet([...cv.cards.keys()].filter((id) => cv.cards.get(id).kind !== "pending")); }
+    if (e.altKey && !mod && cvMultiOn()) {
+      const k = e.shiftKey ? { KeyH: "dh", KeyV: "dv" }[e.code] : { KeyA: "l", KeyH: "c", KeyD: "r", KeyW: "t", KeyV: "m", KeyS: "b" }[e.code];
+      if (k) { e.preventDefault(); return cvAlign(k); }
+    }
     if (e.altKey || mod) return;
     if (e.key.startsWith("Arrow") && !document.querySelector(".studio.full") && cvNudge(e.key, e.shiftKey ? 10 : 1)) return e.preventDefault();
     if (e.key === "v" || e.key === "V") setTool("select");
@@ -5283,7 +5350,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Move what’s selected", "← ↑ → ↓ · ⇧ for 10"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Full screen: previous · next state", "← →"], ["Search", "⌘K"], ["New thread (nothing selected)", "⌘↵"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a screen or copy (open: double-click)", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Move what’s selected", "← ↑ → ↓ · ⇧ for 10"], ["Align several", "⌥A ⌥H ⌥D · ⌥W ⌥V ⌥S"], ["Space evenly", "⌥⇧H · ⌥⇧V"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Full screen: previous · next state", "← →"], ["Search", "⌘K"], ["New thread (nothing selected)", "⌘↵"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a screen or copy (open: double-click)", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);

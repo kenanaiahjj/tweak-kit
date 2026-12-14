@@ -6768,6 +6768,7 @@
         STUDIO.__studio && STUDIO.__studio.focus(window.frameElement);
       } catch {}
     }
+    try { STUDIO && STUDIO.__studio && STUDIO.__studio.layerPicked && STUDIO.__studio.layerPicked(window.frameElement, el); } catch {}
     if (STUDIO && el && !ownsPanel()) return attachPopup(STUDIO);
     render();
   }
@@ -7552,6 +7553,23 @@
     // Picking on or off (off: clicks reach the app, as when the studio's comparison is set to Interact).
     get isPicking() { return state.isPicking; },
     setPicking: (on) => { state.isPicking = !!on; if (!on) { state.hovered = null; } render(); },
+    // The studio's Layers panel (Dessn's left panel): a layer's name (its component when it is one's root),
+    // text, kind and whether it has changes; select or highlight one; which one is selected.
+    layerInfo: (n) => {
+      const { name, text } = layerLabel(n);
+      let comp = "";
+      try {
+        const r = reactInfo(n), c = r && r.jsxSource && r.components && r.components[0] && r.components[0].name;
+        const pr = c && n.parentElement ? reactInfo(n.parentElement) : null;
+        if (c && !(pr && pr.components && pr.components[0] && pr.components[0].name === c)) comp = c;
+      } catch {}
+      const kind = layerKind(n);
+      return { name: comp || name, comp: !!comp, text, kind, icon: KIND_ICON[kind], changed: state.tweaks.has(elementKeys.get(n)) };
+    },
+    selectEl: (n) => { if (!n) return; state.isPicking = true; toggle(true); select(n); },
+    hoverEl: (n) => { state.hovered = n || null; render(); },
+    get selected() { return state.selected; },
+    isOwn: (n) => isOwn(n),
     // The studio's canvas: double-clicking a screen goes straight to the layer under the pointer (page px).
     pickAt: (x, y) => {
       const el = document.elementsFromPoint(x, y).find((n) => !isOwn(n) && n !== document.body && n !== document.documentElement);

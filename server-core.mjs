@@ -686,6 +686,25 @@ export function studioPage(appPath, copy = null, project = "") {
   .vs-pages .vs-head { margin: 0 0 10px; font-size: 12px; line-height: 1.45; color: var(--dim); }
   .vs-pages .vs-head b { display: block; color: var(--tk-cfbbf24, #fbbf24); font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .pages button.pg-screen .miss { margin-left: auto; flex: none; font-size: 10.5px; color: var(--dim); }
+  /* Layers, Dessn's left panel: the screen's tree beside its list of screens. */
+  .lyr-tabs { display: flex; gap: 2px; margin: 0 0 8px; padding: 2px; border-radius: 8px; background: rgba(var(--tk-fg, 255,255,255), .06); }
+  .pages .lyr-tabs button { flex: 1; justify-content: center; padding: 5px 0; border-radius: 6px; color: var(--dim); font-size: 12px; font-weight: 500; }
+  .pages .lyr-tabs button:hover { background: transparent; color: var(--tk-hi, #fff); }
+  .pages .lyr-tabs button.on { background: rgba(var(--tk-fg, 255,255,255), .1); color: var(--tk-hi, #fff); }
+  .studio.on-canvas .pages .lyr-tabs, .studio.on-canvas .pages .lyr-body, .pages:not(.lt-layers) .lyr-body, .studio:not(.on-canvas) .pages.lt-layers .pg-body { display: none; }
+  .lyr-body { margin: 0 -6px; font-size: 12px; }
+  .pages .lyr-body button.lyr-row { gap: 5px; height: 26px; padding-top: 0; padding-bottom: 0; padding-right: 8px; border-radius: 6px; color: rgba(var(--tk-fg, 255,255,255), .8); white-space: nowrap; }
+  .pages .lyr-body button.lyr-row:hover { background: rgba(var(--tk-fg, 255,255,255), .06); }
+  .pages .lyr-body button.lyr-row.on { background: rgba(13,153,255,.2); color: var(--tk-hi, #fff); }
+  .lyr-row .lc { flex: none; display: grid; place-items: center; width: 14px; height: 18px; border-radius: 4px; color: var(--dim); }
+  .lyr-row .lc svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: rotate .12s; }
+  .lyr-row.open .lc svg { rotate: 90deg; }
+  .lyr-row .lc:hover { color: var(--tk-hi, #fff); }
+  .lyr-row .li { flex: none; width: 14px; text-align: center; font-size: 10px; color: var(--dim); }
+  .lyr-row .ln { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .lyr-row.comp .ln, .lyr-row.comp .li { color: #b18cff; }
+  .lyr-row .lt { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
+  .lyr-row .ld { flex: none; width: 6px; height: 6px; border-radius: 3px; background: #0d99ff; }
   /* On the canvas a screen's row offers Open on hover (and on the selected one): one click to its screen view. */
   .pages button.pg-screen .pg-open { display: none; flex: none; margin-left: auto; padding: 3px 8px; border-radius: 6px; background: rgba(var(--tk-fg, 255,255,255), .1); color: var(--tk-hi, #fff); font-size: 11.5px; font-weight: 500; line-height: 1.2; transition-property: background-color, scale; transition-duration: .12s; }
   .pages button.pg-screen .pg-open:hover { background: #0d99ff; color: #fff; }
@@ -1508,7 +1527,7 @@ export function studioPage(appPath, copy = null, project = "") {
       </span>
     </div>
     <div class="body">
-      <div class="pages" hidden><div class="sb-top"><div class="sb-head"><button class="sb-exit" title="Leave the studio">←</button><b class="sb-name"></b></div><label class="sb-search"><input placeholder="Search screens" spellcheck="false" /><kbd>⌘K</kbd></label><div class="sb-lib"><h4>Library</h4><button data-p="gal-toggle" title="Every component, drawn live from your screens">Components</button><a href="/__ui-tweaks/system" title="Every token in your CSS">Tokens</a><button data-p="copy-toggle" title="Every text on every screen">Text</button><button data-p="ck-all-toggle" title="Check every screen">Check all</button></div></div><div class="pg-body"></div></div>
+      <div class="pages" hidden><div class="sb-top"><div class="sb-head"><button class="sb-exit" title="Leave the studio">←</button><b class="sb-name"></b></div><label class="sb-search"><input placeholder="Search screens" spellcheck="false" /><kbd>⌘K</kbd></label><div class="sb-lib"><h4>Library</h4><button data-p="gal-toggle" title="Every component, drawn live from your screens">Components</button><a href="/__ui-tweaks/system" title="Every token in your CSS">Tokens</a><button data-p="copy-toggle" title="Every text on every screen">Text</button><button data-p="ck-all-toggle" title="Check every screen">Check all</button></div></div><div class="lyr-tabs"><button data-lt="layers" title="Every layer of this screen: click to select, hover to find it">Layers</button><button data-lt="screens" title="Your screens and routes">Screens</button></div><div class="lyr-body"></div><div class="pg-body"></div></div>
       <div class="pages vs-pages" hidden></div>
       <div class="explore" hidden></div>
       <div class="viewport">
@@ -1618,6 +1637,9 @@ export function studioPage(appPath, copy = null, project = "") {
     addEventListener("keydown", (e) => { if (e.key === "Escape" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) exit(); });
   }
   const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch {} };
+  // Layers arrive in the left panel: shown (on the Layers tab) the first time, after that as you left it.
+  if (!view.leftTab) view.leftTab = "layers";
+  if (!EMBED && !view.layersSeen) { view.layersSeen = true; view.pages = true; saveView(); }
 
   // ---------- pop-up placement ----------
   // The top bar's height and the docked panel's width, live, as CSS variables: panels open under the bar
@@ -1822,7 +1844,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (!f) return;
     try {
       const t = f.iframe.contentWindow.__uiTweaks;
-      if (t && f.iframe.contentDocument.readyState !== "loading") { const r = t.attachPopup(window); if (pendingPick) pickWhenDrawn(f, t, pendingPick); pendingPick = null; return r; }
+      if (t && f.iframe.contentDocument.readyState !== "loading") { const r = t.attachPopup(window); if (pendingPick) pickWhenDrawn(f, t, pendingPick); pendingPick = null; lyrDraw(true); return r; }
     } catch {}
     if (tries < 40) setTimeout(() => f === frames.get(focusedId()) && dockShown(tries + 1), 150);
   }
@@ -1965,6 +1987,8 @@ export function studioPage(appPath, copy = null, project = "") {
 
   // The app's frames forward pinch-zoom and Space to the canvas (the overlay calls these).
   window.__studio = {
+    // A layer was selected on the screen: the Layers tree opens down to it.
+    layerPicked(frame, el) { const f = frames.get(focusedId()); if (f && f.iframe === frame) lyrDraw(true); },
     // Every state of a component (a states page Claude built): each state becomes a screen, in a row under the
     // others, named "Component · state", opened with __state=<state>. Once per page.
     addStates({ id, name, url, states, missing }) {
@@ -2412,7 +2436,85 @@ export function studioPage(appPath, copy = null, project = "") {
     box.style.top = Math.max(8, Math.min(r.top - 8, innerHeight - box.offsetHeight - 8)) + "px";
     ta.focus();
   }
+  // ---------- Layers: the screen's tree in the left panel, as in Dessn ----------
+  // Click a row to select the layer (the Design panel follows), hover to find it on the screen, ▸ to open it.
+  // Selecting on the screen opens the tree down to that layer. Components show by name, in purple.
+  const lyr = { open: new WeakSet(), closed: new WeakSet(), rows: [], doc: null, mo: null, t: 0, retry: 0 };
+  function lyrApi() {
+    const f = frames.get(focusedId());
+    try { const t = f.iframe.contentWindow.__uiTweaks, doc = f.iframe.contentDocument; if (t && t.layerInfo && doc && doc.body) return { f, t, doc }; } catch {}
+    return { f };
+  }
+  function lyrDraw(reveal) {
+    const pages = $(".pages:not(.vs-pages)");
+    if (!pages) return;
+    pages.classList.toggle("lt-layers", view.leftTab === "layers");
+    for (const b of document.querySelectorAll(".lyr-tabs button")) b.classList.toggle("on", b.dataset.lt === view.leftTab);
+    if (isCanvas() || view.leftTab !== "layers" || !view.pages) return;
+    const box = $(".lyr-body");
+    const { f, t, doc } = lyrApi();
+    clearTimeout(lyr.retry);
+    if (!t) { box.innerHTML = '<div class="pages-empty">Layers show once the screen has loaded.</div>'; lyr.retry = setTimeout(lyrDraw, 400); return; }
+    if (f && !f.lyrHooked) { f.lyrHooked = true; f.iframe.addEventListener("load", () => setTimeout(lyrDraw, 300)); }
+    if (lyr.doc !== doc) {
+      if (lyr.mo) lyr.mo.disconnect();
+      lyr.doc = doc;
+      lyr.mo = new MutationObserver((recs) => { if (recs.every((r) => t.isOwn(r.target))) return; clearTimeout(lyr.t); lyr.t = setTimeout(lyrDraw, 300); });
+      lyr.mo.observe(doc.body, { childList: true, subtree: true });
+    }
+    const sel = t.selected && doc.contains(t.selected) ? t.selected : null;
+    if (sel && reveal) for (let n = sel.parentElement; n && n !== doc.body; n = n.parentElement) { lyr.open.add(n); lyr.closed.delete(n); }
+    const shown = (n) => !t.isOwn(n) && !/^(SCRIPT|STYLE|LINK|META|NOSCRIPT|TEMPLATE|BR)$/.test(n.tagName) && n.getClientRects().length > 0;
+    const isOpen = (n, d, solo) => !lyr.closed.has(n) && (lyr.open.has(n) || d < 3 || solo); // wrapper chains open through
+    const frag = document.createDocumentFragment();
+    lyr.rows = [];
+    let selRow = null;
+    const walk = (n, d, solo) => {
+      if (lyr.rows.length > 800) return;
+      const kids = n.tagName.toLowerCase() === "svg" ? [] : [...n.children].filter(shown); // an icon is one layer
+      const info = t.layerInfo(n), open = kids.length && isOpen(n, d, solo || kids.length === 1);
+      const row = document.createElement("button");
+      row.className = "lyr-row" + (n === sel ? " on" : "") + (info.comp ? " comp" : "") + (open ? " open" : "");
+      row.dataset.i = lyr.rows.length;
+      row.style.paddingLeft = 6 + d * 12 + "px";
+      row.innerHTML = '<span class="lc">' + (kids.length ? '<svg viewBox="0 0 10 10"><path d="M3.5 2l3 3-3 3"/></svg>' : "") + '</span><span class="li">' + (info.comp ? "◇" : esc(info.icon || "#")) + '</span><span class="ln"></span><span class="lt"></span>' + (info.changed ? '<span class="ld" title="Has changes"></span>' : "");
+      row.querySelector(".ln").textContent = info.name;
+      row.querySelector(".lt").textContent = info.text || "";
+      row.title = info.name + (info.text ? " · " + info.text : "");
+      lyr.rows.push(n);
+      if (n === sel) selRow = row;
+      frag.append(row);
+      if (open) for (const k of kids) walk(k, d + 1, kids.length === 1);
+    };
+    for (const k of [...doc.body.children].filter(shown)) walk(k, 0, true);
+    box.replaceChildren(frag);
+    if (!lyr.rows.length) box.innerHTML = '<div class="pages-empty">Nothing on this screen yet.</div>';
+    if (selRow && reveal) selRow.scrollIntoView({ block: "nearest" });
+  }
+  function lyrSetup() {
+    const box = $(".lyr-body");
+    if (!box || box.dataset.ready) return;
+    box.dataset.ready = "1";
+    const nodeOf = (e) => { const r = e.target.closest(".lyr-row"); return r ? lyr.rows[+r.dataset.i] : null; };
+    box.addEventListener("click", (e) => {
+      const n = nodeOf(e), { t } = lyrApi();
+      if (!n || !t) return;
+      const lc = e.target.closest(".lc");
+      if (lc && lc.firstChild) {
+        const was = lc.parentElement.classList.contains("open");
+        if (was) { lyr.closed.add(n); lyr.open.delete(n); } else { lyr.open.add(n); lyr.closed.delete(n); }
+        return lyrDraw();
+      }
+      if ((view.vsMode || "interact") === "interact") setVsMode("inspect");
+      t.selectEl(n);
+    });
+    box.addEventListener("mouseover", (e) => { const n = nodeOf(e), { t } = lyrApi(); if (t) t.hoverEl(n); });
+    box.addEventListener("mouseleave", () => { const { t } = lyrApi(); if (t) t.hoverEl(null); });
+    for (const b of document.querySelectorAll(".lyr-tabs button")) b.addEventListener("click", () => { view.leftTab = b.dataset.lt; saveView(); lyrDraw(true); loadPages(); });
+  }
   async function loadPages() {
+    lyrSetup();
+    lyrDraw(true);
     if (!view.pages && !isCanvas()) return;
     const box = $(".pages .pg-body");
     let data = { routes: [], pending: [] }, asks = [];

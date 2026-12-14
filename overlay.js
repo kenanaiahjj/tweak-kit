@@ -7552,6 +7552,15 @@
     // Picking on or off (off: clicks reach the app, as when the studio's comparison is set to Interact).
     get isPicking() { return state.isPicking; },
     setPicking: (on) => { state.isPicking = !!on; if (!on) { state.hovered = null; } render(); },
+    // The studio's canvas: double-clicking a screen goes straight to the layer under the pointer (page px).
+    pickAt: (x, y) => {
+      const el = document.elementsFromPoint(x, y).find((n) => !isOwn(n) && n !== document.body && n !== document.documentElement);
+      if (!el) return false;
+      state.isPicking = true;
+      toggle(true);
+      select(el);
+      return true;
+    },
     // Worst-case data on the page (true/false, or toggles), and the Tab order (true shows its pins).
     worstCase: (on) => worstCase(on === undefined ? undefined : !!on),
     // The screen as a static page (the studio canvas's picture of it) and its main heading.

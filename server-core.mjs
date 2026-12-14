@@ -1800,9 +1800,19 @@ export function studioPage(appPath, copy = null, project = "") {
     if (!f) return;
     try {
       const t = f.iframe.contentWindow.__uiTweaks;
-      if (t && f.iframe.contentDocument.readyState !== "loading") return t.attachPopup(window);
+      if (t && f.iframe.contentDocument.readyState !== "loading") { const r = t.attachPopup(window); if (pendingPick) pickWhenDrawn(f, t, pendingPick); pendingPick = null; return r; }
     } catch {}
     if (tries < 40) setTimeout(() => f === frames.get(focusedId()) && dockShown(tries + 1), 150);
+  }
+  // Double-clicking a screen on the canvas opens it with the layer under the pointer selected, as Dessn
+  // dives into a frame: the point is picked once the app has drawn (it may still be rendering when it loads).
+  var pendingPick = null;
+  if (EMBED) { const p = (new URLSearchParams(location.search).get("pick") || "").split(",").map(Number); if (p.length === 2 && p.every(isFinite)) pendingPick = p; }
+  function pickWhenDrawn(f, t, at, tries = 0) {
+    if (f !== frames.get(focusedId())) return;
+    let ok = false;
+    try { ok = t.pickAt(at[0], at[1]); } catch {}
+    if (!ok && tries < 12) setTimeout(() => pickWhenDrawn(f, t, at, tries + 1), 150);
   }
   function step(dir) {
     const list = canvas.artboards;
@@ -3331,12 +3341,24 @@ export function studioPage(appPath, copy = null, project = "") {
     for (const [cid, c] of cv.cards) c.el.classList.toggle("selected", cv.multi.has(cid));
   }
   const cvMultiOn = () => cv.multi && cv.multi.size > 1;
-  function cvOpen(it) {
+  function cvOpen(it, at) {
     if (it && cv.copies.includes(it)) return cpOpen(it);
     const a = rootArtboard(it);
     if (!a) return;
     select(a.id);
+    if (at && a === it) {
+      pendingPick = at;
+      if ((view.vsMode || "interact") === "interact") setVsMode("inspect");
+    }
     setMode("focus", a.id);
+  }
+  // Where a pointer event falls on a frame's picture, in the page's own pixels (null outside it).
+  function cvPointIn(card, it, e) {
+    if (!card.body || e.target.closest(".cv-head")) return null;
+    const br = card.body.getBoundingClientRect(), r = itemRect(it);
+    if (!br.width || !br.height) return null;
+    const x = ((e.clientX - br.left) * r.w) / br.width, y = ((e.clientY - br.top) * r.h) / br.height;
+    return x >= 0 && y >= 0 && x <= r.w && y <= r.h ? [Math.round(x), Math.round(y)] : null;
   }
   // Smart guides, as in Dessn and Figma: what's being moved lines up with the edges and centres of the
   // frames, sections, images and text around it, and snaps to the spacing already used between frames.
@@ -3554,7 +3576,10 @@ export function studioPage(appPath, copy = null, project = "") {
       el.addEventListener("dblclick", (e) => {
         if (e.target.closest("button, input")) return;
         if (kind === "copy" && e.target.closest(".cv-head")) return card.rename && card.rename(); // its name: rename
-        cvOpen(itemById(it.id));
+        // Double-click into a frame: it opens with the layer under the pointer selected, ready to design.
+        const cur = itemById(it.id), at = cur && cvPointIn(card, cur, e);
+        if (kind === "copy" && cur && cur.status === "ready" && at) return cpEdit(cur, at);
+        cvOpen(cur, kind === "screen" ? at : null);
       });
     }
     if (kind === "screen") {
@@ -3591,8 +3616,8 @@ export function studioPage(appPath, copy = null, project = "") {
         input.addEventListener("pointerdown", (ev) => ev.stopPropagation());
         input.addEventListener("blur", () => finish(true));
       };
-      btn("Play", "Use the copy right here (or double-click it)", (c) => (cv.live === c.id ? cpLive(null) : cpOpen(c))).dataset.role = "play";
-      btn("Edit", "Design it: select layers and change them in the panel", cpEdit).dataset.role = "edit";
+      btn("Play", "Use the copy right here (↵)", (c) => (cv.live === c.id ? cpLive(null) : cpOpen(c))).dataset.role = "play";
+      btn("Edit", "Design it: select layers and change them in the panel (or double-click a layer)", cpEdit).dataset.role = "edit";
       btn("Compare", "Swipe between your live app and this copy", cpCompare).dataset.role = "compare";
       btn("Ask ⌘↵", "Ask Claude to change this copy", (c) => { cvSelect(c.id); sideAsk(); }).dataset.role = "ask";
     }
@@ -4002,7 +4027,7 @@ export function studioPage(appPath, copy = null, project = "") {
   // copy's screen where its card is and the design panel on the right edge, where the canvas's panel sits.
   // Done, Esc or a click beside the screen closes it.
   const SIDE_W = 336;
-  function cpEdit(c) {
+  function cpEdit(c, at) {
     if (cv.editing === c.id) return cpEditDone();
     if (c.status !== "ready") return cpOpen(c);
     cv.compare = null;
@@ -4015,7 +4040,7 @@ export function studioPage(appPath, copy = null, project = "") {
     const z = Math.min(1, (availW - 96) / w, (availH - 64) / h);
     cam = { z, x: availW / 2 - (r.x + w / 2) * z, y: 48 + availH / 2 - (r.y + h / 2) * z };
     applyCam();
-    const f = Object.assign(document.createElement("iframe"), { className: "cp-editor", title: "Editing " + c.name, src: c.url + "/__ui-tweaks/studio?embed=1&path=" + encodeURIComponent(c.path || "/") });
+    const f = Object.assign(document.createElement("iframe"), { className: "cp-editor", title: "Editing " + c.name, src: c.url + "/__ui-tweaks/studio?embed=1&path=" + encodeURIComponent(c.path || "/") + (at ? "&pick=" + at.join(",") : "") });
     f.allow = "clipboard-read; clipboard-write";
     viewport.append(f);
     cv.editor = { frame: f, origin: new URL(c.url).origin };
@@ -4221,7 +4246,7 @@ export function studioPage(appPath, copy = null, project = "") {
       side.codeSig = null;
       box.innerHTML = kind === "copy"
         ? '<div class="sd-tabs"><button class="on" data-tab="design">Design</button><button data-tab="code">Code</button></div><div class="sd-pane" data-pane="design">' +
-          '<div class="sd-sec"><div class="sd-head"><span class="cv-tag">Copy</span><b class="sd-name" title="Double-click to rename"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="play" title="Use the copy right here (or double-click it)">Play</button><button data-a="edit" title="Design it: select layers and change them in the panel">Edit</button><button data-a="compare" title="Swipe between your live app and this copy">Compare</button></div></div>' +
+          '<div class="sd-sec"><div class="sd-head"><span class="cv-tag">Copy</span><b class="sd-name" title="Double-click to rename"></b></div><div class="sd-meta"></div><div class="sd-modes"><button data-a="play" title="Use the copy right here (↵)">Play</button><button data-a="edit" title="Design it: select layers and change them in the panel (or double-click a layer)">Edit</button><button data-a="compare" title="Swipe between your live app and this copy">Compare</button></div></div>' +
           '<div class="sd-sec"><h5>Ask Claude</h5><div class="sd-ask"><textarea placeholder="Ask Claude to change this copy…"></textarea><button title="Send (⌘↵)">Ask ⌘↵</button></div><div class="sd-busy" hidden>Claude is working on it…</div></div>' +
           '<div class="sd-sec sd-grow"><h5>Versions <button class="sd-allv" title="See all versions (⇧⌘Y)">See all</button></h5><div class="sd-versions"></div></div></div>' +
           '<div class="sd-pane" data-pane="code" hidden><div class="sd-sec sd-grow sd-code"></div></div>' +
@@ -5375,7 +5400,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Move what’s selected", "← ↑ → ↓ · ⇧ for 10"], ["Align several", "⌥A ⌥H ⌥D · ⌥W ⌥V ⌥S"], ["Space evenly", "⌥⇧H · ⌥⇧V"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Full screen: previous · next state", "← →"], ["Search", "⌘K"], ["New thread (nothing selected)", "⌘↵"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a screen or copy (open: double-click)", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Move what’s selected", "← ↑ → ↓ · ⇧ for 10"], ["Align several", "⌥A ⌥H ⌥D · ⌥W ⌥V ⌥S"], ["Space evenly", "⌥⇧H · ⌥⇧V"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Full screen: previous · next state", "← →"], ["Search", "⌘K"], ["New thread (nothing selected)", "⌘↵"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a screen or copy", "↵"], ["Open at a layer, selected", "double-click it"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);

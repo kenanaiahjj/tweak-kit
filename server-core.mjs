@@ -845,6 +845,31 @@ export function studioPage(appPath, copy = null, project = "") {
   .cv-screen .cv-actions { opacity: 0; transition: opacity .15s; }
   .cv-screen:hover .cv-actions, .cv-screen.selected .cv-actions { opacity: 1; }
   .cv-far .cv-screen.selected .cv-actions { display: flex; }
+  /* A page's states under the selected screen (below its actions), at screen size whatever the zoom. */
+  .cv-states { position: absolute; z-index: 1001; transform-origin: 0 0; scale: var(--iz); padding: 8px 10px 9px; border-radius: 12px; background: var(--tk-n262626, #262626); box-shadow: 0 0 0 1px rgba(var(--tk-fg, 255,255,255), .1), 0 8px 24px rgba(0,0,0,calc(.4 * var(--tk-sh, 1))); font: 500 11px/1.2 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: rgba(var(--tk-fg, 255,255,255), .7); white-space: nowrap; }
+  .cv-states:has(.cs-add.solo) { padding: 4px; }
+  .cv-states[hidden], body.cv-dragging .cv-states, body.cv-sizing .cv-states { display: none; }
+  .cv-states .cs-title { display: block; margin: 0 0 6px 2px; font-weight: 600; white-space: nowrap; }
+  .cv-states .cs-row { display: flex; gap: 8px; align-items: flex-start; }
+  .cv-states button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .cv-states .cs-thumb { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 64px; }
+  .cv-states .cs-pic { position: relative; display: block; width: 56px; height: 64px; overflow: hidden; border-radius: 8px; background: rgba(var(--tk-fg, 255,255,255), .08); box-shadow: 0 0 0 1px rgba(var(--tk-fg, 255,255,255), .14); transition-property: box-shadow, scale; transition-duration: .12s; }
+  .cv-states .cs-pic iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .cv-states .cs-thumb:hover .cs-pic { box-shadow: 0 0 0 1.5px rgba(13,153,255,.6); }
+  .cv-states .cs-thumb.on .cs-pic { box-shadow: 0 0 0 2px #0d99ff; }
+  .cv-states .cs-thumb:active .cs-pic, .cv-states .cs-add:active { scale: .96; }
+  .cv-states .cs-name { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cv-states .cs-thumb.on .cs-name { color: var(--tk-hi, #fff); font-weight: 600; }
+  .cv-states .cs-add { display: grid; place-items: center; width: 40px; height: 64px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(var(--tk-fg, 255,255,255), .2); font-size: 18px; font-weight: 400; transition-property: background-color, scale; transition-duration: .12s; }
+  .cv-states .cs-add.solo { width: auto; height: 28px; padding: 0 12px; border-radius: 8px; box-shadow: none; font-size: 12px; font-weight: 500; }
+  .cv-states .cs-add:hover { background: rgba(13,153,255,.14); color: #0d99ff; }
+  .cv-states-tag { margin-right: calc(6px * var(--iz)); padding: 0 calc(5px * var(--iz)); border-radius: calc(4px * var(--iz)); background: rgba(13,153,255,.16); color: #3aa8ff; font-weight: 600; }
+  .pages button.pg-screen .pg-states { flex: none; min-width: 16px; padding: 1px 5px; border-radius: 8px; background: rgba(13,153,255,.16); color: #3aa8ff; font-size: 10.5px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+  .cp-pop .cs-in { width: 100%; box-sizing: border-box; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: rgba(var(--tk-fg, 255,255,255), .07); color: inherit; font: inherit; outline: none; box-shadow: inset 0 0 0 1px rgba(var(--tk-fg, 255,255,255), .12); }
+  .cp-pop .cs-in:focus { box-shadow: inset 0 0 0 1.5px #0d99ff; }
+  .cp-pop .cs-sugg { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+  .cp-pop .cs-sugg button { height: 24px; padding: 0 9px; border: 0; border-radius: 12px; background: rgba(var(--tk-fg, 255,255,255), .08); color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+  .cp-pop .cs-sugg button:hover { background: rgba(var(--tk-fg, 255,255,255), .14); }
   .cp-state { display: grid; justify-items: center; gap: calc(10px * var(--iz)); max-width: 80%; text-align: center; }
   .cp-state small { color: rgba(var(--tk-fg, 255,255,255),.4); font-size: calc(11.5px * var(--iz)); text-wrap: pretty; }
   .cp-state button { height: calc(30px * var(--iz)); padding: 0 calc(14px * var(--iz)); border: 0; border-radius: calc(8px * var(--iz)); background: #4ade80; color: #0b2414; font: 600 calc(12.5px * var(--iz)) system-ui, -apple-system, sans-serif; cursor: pointer; }
@@ -2592,7 +2617,7 @@ export function studioPage(appPath, copy = null, project = "") {
       (isCanvas() ? threadsHtml() : "") +
       (cv.copies.length ? "<h4>Copies <span>" + cv.copies.length + "</span></h4>" + '<div class="pg-list">' + cv.copies.map((c) => '<button class="pg-route pg-screen pg-copy' + (c.id === cv.sel ? " on" : "") + '" data-copy="' + esc(c.id) + '" title="' + esc(c.branch) + '"><i></i><span class="name">' + esc(c.name) + '</span><span class="src">' + esc(c.status === "ready" ? (c.changed ? c.changed + " changed" : "") : CP_STATUS[c.status] || c.status) + "</span></button>").join("") + "</div>" : "") +
       "<h4>Screens <span>" + screens.length + "</span></h4>" +
-      '<div class="pg-list">' + screens.map((a) => '<button class="pg-route pg-screen' + (a.id === (isCanvas() ? cv.sel : fid) ? " on" : "") + '" data-screen="' + esc(a.id) + '" title="' + esc(a.url) + '"><span class="name">' + esc(a.name || a.url) + '</span>' + (hasThere(a) === false ? '<span class="miss" title="Not a screen in the version on the right">only here</span>' : "") + '<span class="src">' + esc((a.url || "/").replace(/^\\/\\??/, "") || "/") + '</span><span class="pg-open" title="Open this screen to inspect and change it">Open</span></button>').join("") + "</div>" +
+      '<div class="pg-list">' + screens.map((a) => '<button class="pg-route pg-screen' + (a.id === (isCanvas() ? cv.sel : fid) ? " on" : "") + '" data-screen="' + esc(a.id) + '" title="' + esc(a.url) + '"><span class="name">' + esc(a.name || a.url) + '</span>' + (hasThere(a) === false ? '<span class="miss" title="Not a screen in the version on the right">only here</span>' : "") + (statesOf(a).length > 1 ? '<span class="pg-states" title="' + statesOf(a).length + ' states of ' + esc(stateBase(a)) + '">' + statesOf(a).length + "</span>" : "") + '<span class="src">' + esc((a.url || "/").replace(/^\\/\\??/, "") || "/") + '</span><span class="pg-open" title="Open this screen to inspect and change it">Open</span></button>').join("") + "</div>" +
       "<h4>Routes <span>" + data.routes.length + "</span></h4>" +
       (data.routes.length === 1 && screens.length > 1 ? '<div class="pages-empty">One URL: this app switches screens without changing the path, so they\\'re listed under Screens.</div>' : "") +
       (data.routes.length ? '<div class="pg-list">' + data.routes.map((r) => '<button class="pg-route' + (have.has(r.path) ? " have" : "") + '" data-path="' + esc(r.path) + '"' + (r.params ? ' data-params="1" title="Has a parameter: click to give it a value"' : have.has(r.path) ? ' title="Already a screen: click to add another"' : "") + ">" + (data.pending.includes(r.path) ? "<i title='Has pending tweaks'></i>" : "") + '<span class="path">' + esc(r.path) + "</span>" + (have.has(r.path) ? '<span class="src tick">✓</span>' : "") + '<span class="src">' + (r.params ? "needs value" : esc(r.source)) + "</span></button>").join("") + "</div>" : '<div class="pages-empty">No routes found. If the app switches screens without URLs, use Find screens.</div>');
@@ -3502,6 +3527,7 @@ export function studioPage(appPath, copy = null, project = "") {
     cv.multi = new Set(ids);
     cvSelect(ids.length === 1 ? ids[0] : null, true);
     drawSelBox();
+    drawStates();
     for (const [cid, c] of cv.cards) c.el.classList.toggle("selected", cv.multi.has(cid));
   }
   const cvMultiOn = () => cv.multi && cv.multi.size > 1;
@@ -3808,7 +3834,8 @@ export function studioPage(appPath, copy = null, project = "") {
       const live = cv.copies.some((c) => c.from === it.id) || !!(cv.wasLive && cv.wasLive.has(it.id)); // stays live after its copy is applied, to watch it change
       card.el.classList.toggle("is-live", live);
       card.el.querySelector(".cv-name").textContent = it.name || it.url;
-      card.el.querySelector(".cv-meta").innerHTML = (live ? '<span class="cv-live-tag">Live</span>' : "") + r.w + "×" + r.h;
+      const nStates = statesOf(it).length;
+      card.el.querySelector(".cv-meta").innerHTML = (live ? '<span class="cv-live-tag">Live</span>' : "") + (nStates > 1 ? '<span class="cv-states-tag" title="This page has ' + nStates + ' states: select it to see them">' + nStates + " states</span>" : "") + r.w + "×" + r.h;
       card.el.title = it.url + (live ? "\\nYour app, live: applying a copy of it updates it here" : "") + "\\nDouble-click to work on it · Option-drag to duplicate";
       const playing = cv.play === it.id;
       card.el.classList.toggle("playing", playing);
@@ -3956,8 +3983,86 @@ export function studioPage(appPath, copy = null, project = "") {
     m.setAttribute("markerWidth", 9 / z);
     m.setAttribute("markerHeight", 9 / z);
     drawSelBox();
+    drawStates();
   }
   // Several selected: one box around them all with its size under it, as in Dessn.
+  // ---------- States: a page's states under it, as in Dessn ----------
+  // Frames named "Page · state" (or made from one states page) are the states of one page. The selected screen
+  // shows them in a strip under it: click one to go to it, + to add one (capture it yourself, or ask Claude).
+  const stateBase = (a) => (a.group && a.group.startsWith("states:") ? a.group.slice(7) : (a.name || a.url || "").split(" · ")[0].trim());
+  function statesOf(a) {
+    const b = stateBase(a);
+    return canvas.artboards.filter((x) => stateBase(x) === b).sort((p, q) => p.y - q.y || p.x - q.x);
+  }
+  const stateName = (a) => (a.state || (a.name || "").split(" · ").slice(1).join(" · ") || "Default");
+  function drawStates() {
+    if (!cv.layer) return;
+    let st = cv.layer.querySelector(".cv-states");
+    const it = !cvMultiOn() && itemById(cv.sel);
+    if (!it || !canvas.artboards.includes(it) || cv.play || cv.editing) { if (st) st.hidden = true; return; }
+    if (!st) {
+      st = Object.assign(document.createElement("div"), { className: "cv-states" });
+      cv.layer.append(st);
+      st.addEventListener("pointerdown", (e) => e.stopPropagation());
+      st.addEventListener("dblclick", (e) => { e.stopPropagation(); const b = e.target.closest("[data-state]"); if (b) cvOpen(itemById(b.dataset.state)); });
+      st.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const b = e.target.closest("button");
+        if (!b) return;
+        if (b.dataset.state) { const a = itemById(b.dataset.state); if (a && a.id !== cv.sel) { cvSelect(a.id); cvFlyTo(a); } return; }
+        if (b.classList.contains("cs-add")) addStatePop(itemById(cv.sel), b);
+      });
+    }
+    const list = statesOf(it), r = itemRect(it);
+    st.hidden = false;
+    Object.assign(st.style, { left: r.x + "px", top: "calc(" + (r.y + r.h) + "px + 48px * var(--iz))" }); // under the frame's actions
+    const key = list.map((a) => a.id + ":" + (a.snap || "") + ":" + a.name).join("|");
+    if (st.dataset.key !== key) {
+      st.dataset.key = key;
+      const [w, h] = size(it);
+      const k = 56 / w;
+      st.innerHTML = (list.length > 1 ? '<span class="cs-title">' + esc(stateBase(it)) + " · " + list.length + " states</span>" : "") + '<div class="cs-row">' +
+        (list.length > 1 ? list.map((a) => '<button class="cs-thumb" data-state="' + esc(a.id) + '" title="' + esc(a.name || "") + ' (double-click to open)"><span class="cs-pic">' + (a.snap ? '<iframe tabindex="-1" aria-hidden="true" src="' + esc(a.snap) + '" style="width:' + size(a)[0] + "px;height:" + size(a)[1] + "px;scale:" + k + '"></iframe>' : "") + '</span><span class="cs-name">' + esc(stateName(a)) + "</span></button>").join("") : "") +
+        '<button class="cs-add' + (list.length > 1 ? "" : " solo") + '" title="Add a state of this page: empty, loading, error…">' + (list.length > 1 ? "<span>+</span>" : "+ Add state") + "</button></div>";
+      void h;
+    }
+    for (const b of st.querySelectorAll("[data-state]")) b.classList.toggle("on", b.dataset.state === it.id);
+  }
+  // Add a state: name it, then capture it from the app (Play, reach it, Extract) or ask Claude to make it.
+  function addStatePop(it, button) {
+    if (!it) return;
+    const base = stateBase(it);
+    const pop = cpPop(button, '<h4>Add a state to “' + esc(base) + '”</h4><p>Like empty, loading or an error. Capture it from your app, or ask Claude to make it reachable and add it here.</p><input class="cs-in" placeholder="Name it: Empty, Loading, Error…" spellcheck="false" /><div class="cs-sugg"><button>Empty</button><button>Loading</button><button>Error</button><button>Long text</button></div><div class="cn-actions"><button class="cn-cancel">Cancel</button><button class="cs-cap" title="Play the screen here; use it until it shows the state, then Extract state">Capture it</button><button class="cn-go">Ask Claude ⌘↵</button></div>');
+    const input = pop.querySelector(".cs-in");
+    input.focus();
+    for (const b of pop.querySelectorAll(".cs-sugg button")) b.addEventListener("click", () => { input.value = b.textContent; input.focus(); });
+    const name = () => input.value.trim();
+    const need = () => { if (name()) return true; input.focus(); note("Name the state first."); return false; };
+    pop.querySelector(".cs-cap").addEventListener("click", () => {
+      if (!need()) return;
+      pop.hidden = true;
+      cv.addState = { src: it.id, name: name() };
+      cvPlay(it.id);
+      note("Use the screen until it shows “" + name() + "”, then Extract state: it's saved as “" + base + " · " + name() + "”.");
+    });
+    const askIt = async () => {
+      if (!need()) return;
+      const list = statesOf(it), last = list.reduce((m, a) => (a.x > m.x ? a : m), it), [w, h] = size(it);
+      const spot = freeSpot(last.x + w + 80, last.y, w, h);
+      const instruction = "Add a “" + name() + "” state to the “" + base + "” screen for the UI tweak kit's studio (it is at " + (it.url || "/") + "). " +
+        "If that state can't be reached by URL, use the app's development-only hooks (?screen=<name>, ?fixture=<name> with made-up data that is never written back and is ignored outside development), adding a fixture if needed. " +
+        'Then add it to .ui-tweaks/canvas.json as one artboard named "' + base + " · " + name() + '" with its URL, "device": "' + (it.device || "i16") + '", "x": ' + spot.x + ', "y": ' + spot.y + ", keeping every other artboard as it is.";
+      try {
+        const res = await fetch("/__ui-tweaks/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "edit", instruction, element: null, page: { url: it.url || "/" } }) });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || res.statusText);
+        pop.hidden = true;
+        note("Asked Claude for “" + name() + "”: it appears beside the other states when it's done (Threads shows progress).");
+        loadPages();
+      } catch (err) { note("Couldn't ask Claude: " + err.message); }
+    };
+    pop.querySelector(".cn-go").addEventListener("click", askIt);
+    input.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) askIt(); if (e.key === "Escape") pop.hidden = true; });
+  }
   function drawSelBox() {
     if (!cv.layer) return;
     let b = cv.layer.querySelector(".cv-selbox");
@@ -4392,6 +4497,7 @@ export function studioPage(appPath, copy = null, project = "") {
   }
   function renderSide() {
     drawSelBox();
+    drawStates();
     const aside = $(".cv-side");
     const box = aside.querySelector(".sd-body");
     const it = cv.sel ? itemById(cv.sel) : null;
@@ -5837,8 +5943,19 @@ export function studioPage(appPath, copy = null, project = "") {
       const it = itemById(card.id);
       const shot = await playCapture(card);
       // One row per played screen: further extracts line up beside the first.
-      if (!cv.lane || cv.lane.src !== it.id) cv.lane = { src: it.id, x: it.x, y: laneBelow() };
-      const a = addStateFrame(it, shot, (it.name || "Screen") + " · state", cv.lane.x, cv.lane.y);
+      let a;
+      if (cv.addState && cv.addState.src === it.id) {
+        // Added from a page's states strip: named and placed with its other states.
+        const list = statesOf(it), last = list.reduce((m, x) => (x.x > m.x ? x : m), it), [w, h] = size(it);
+        const spot = freeSpot(last.x + w + 80, last.y, w, h);
+        a = addStateFrame(it, shot, stateBase(it) + " · " + cv.addState.name, spot.x, spot.y);
+        Object.assign(a, { x: spot.x, y: spot.y });
+        if (it.group) a.group = it.group;
+        cv.addState = null;
+      } else {
+        if (!cv.lane || cv.lane.src !== it.id) cv.lane = { src: it.id, x: it.x, y: laneBelow() };
+        a = addStateFrame(it, shot, (it.name || "Screen") + " · state", cv.lane.x, cv.lane.y);
+      }
       save();
       drawCanvas();
       note("Extracted as a new frame: “" + a.name + "”.", { label: "Show", run: () => { cvPlay(null); cvSelect(a.id); cvFlyTo(a); } });

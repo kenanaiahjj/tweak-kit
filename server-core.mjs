@@ -3427,7 +3427,7 @@ export function studioPage(appPath, copy = null, project = "") {
   }
   // The first free place to the right of (x, y), clear of every screen, variation and placeholder.
   function freeSpot(x, y, w, h) {
-    const rects = [...canvas.artboards, ...cvVariants(), ...(cv.copies || [])].map(itemRect).concat(cvPending().map((p) => ({ x: p.x, y: p.y, w: p.w || 390, h: p.h || 844 })));
+    const rects = [...canvas.artboards.filter(onBoard), ...cvVariants(), ...(cv.copies || [])].map(itemRect).concat(cvPending().map((p) => ({ x: p.x, y: p.y, w: p.w || 390, h: p.h || 844 })));
     for (let i = 0; i < 400; i++) {
       if (!rects.some((r) => x < r.x + r.w + 40 && x + w + 40 > r.x && y < r.y + r.h + 72 && y + h + 72 > r.y)) return { x: Math.round(x / 8) * 8, y };
       x += 40;
@@ -3503,6 +3503,8 @@ export function studioPage(appPath, copy = null, project = "") {
 
   // ---------- cards ----------
   function cvSelect(id, keepMulti) {
+    const waiting = id && itemById(id);
+    if (waiting && waiting.stateOff) return showState(waiting), cvSelect(id, keepMulti);
     if (id && cv.note) noteSelect(null);
     if (!keepMulti || !cv.multi) cv.multi = new Set(id ? [id] : []);
     cv.sel = id;
@@ -3583,7 +3585,7 @@ export function studioPage(appPath, copy = null, project = "") {
   };
   const snapOthers = (group) => {
     const ids = new Set(group.map(([g]) => g.id));
-    return [...canvas.artboards, ...cvVariants(), ...cv.copies].filter((x) => !ids.has(x.id) && cv.cards.has(x.id))
+    return [...canvas.artboards.filter(onBoard), ...cvVariants(), ...cv.copies].filter((x) => !ids.has(x.id) && cv.cards.has(x.id))
       .concat(cvNotes().filter((n) => !ids.has(n.id)))
       .map(rectOf).filter((r) => r.w > 0 && r.h > 0);
   };
@@ -3898,9 +3900,10 @@ export function studioPage(appPath, copy = null, project = "") {
     $(".dup").hidden = isCanvas() || !!COPY; // on the canvas each screen has its own Duplicate
     drawCvBar();
     if (!isCanvas()) return;
+    collapseStates();
     // Placeholders for asks still on the way take their spot beside their parent.
     for (const p of cvPending()) if (p.x === undefined) { const par = itemById(p.parent) || itemById(p.anchor); if (par) { const r = itemRect(par); const [w, h] = (p.req && p.req.size) || [r.w, r.h]; Object.assign(p, freeSpot(r.x + r.w + CV_GAP, r.y, w, h), { w, h }); } }
-    const items = [...canvas.artboards.map((it) => ["screen", it]), ...cvVariants().map((it) => ["variant", it]), ...cvPending().map((p) => ["pending", { ...p, req: { size: [p.w || 390, p.h || 844] } }]), ...cv.copies.map((it) => ["copy", it])];
+    const items = [...canvas.artboards.filter(onBoard).map((it) => ["screen", it]), ...cvVariants().map((it) => ["variant", it]), ...cvPending().map((p) => ["pending", { ...p, req: { size: [p.w || 390, p.h || 844] } }]), ...cv.copies.map((it) => ["copy", it])];
     const ids = new Set(items.map(([, it]) => it.id));
     for (const [id, c] of cv.cards) if (!ids.has(id)) { c.el.remove(); cv.cards.delete(id); }
     for (const [kind, it] of items) fillCard(cv.cards.get(it.id) || makeCard(kind, it), it);
@@ -3936,7 +3939,7 @@ export function studioPage(appPath, copy = null, project = "") {
     };
     let branch = "";
     for (const v of [...cvVariants(), ...cvPending(), ...cv.copies]) {
-      const p = itemById(v.parent);
+      const p = shownState(itemById(v.parent));
       if (!p) continue;
       const [d] = curve(itemRect(p), { x: v.x, y: v.y, w: v.w || itemRect(v).w, h: v.h || itemRect(v).h });
       branch += '<path d="' + d + '" stroke-width="' + sw + '"' + (v.req || v.name ? "" : ' stroke-dasharray="' + 6 / z + " " + 4 / z + '"') + "/>";
@@ -3949,7 +3952,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let flow = "";
     const seen = new Set();
     for (const f of cv.flows) {
-      const a = boardFor(f.from), b = boardFor(f.to);
+      const a = shownState(boardFor(f.from)), b = shownState(boardFor(f.to));
       if (!a || !b || a === b || seen.has(a.id + ">" + b.id)) continue;
       seen.add(a.id + ">" + b.id);
       const [d, lx, ly] = curve(itemRect(a), itemRect(b));
@@ -3967,7 +3970,7 @@ export function studioPage(appPath, copy = null, project = "") {
     // Your arrows (⇧L): frame to frame, selectable, kept in canvas.json.
     let user = "";
     for (const a of cvArrows()) {
-      const f = itemById(a.from), t = itemById(a.to);
+      const f = shownState(itemById(a.from)), t = shownState(itemById(a.to));
       if (!f || !t) continue;
       const [d] = curve(itemRect(f), itemRect(t));
       user += '<path class="hit" data-id="' + esc(a.id) + '" d="' + d + '" stroke-width="' + 14 / z + '"/><path class="ua' + (cv.note === a.id ? " on" : "") + '" d="' + d + '" stroke-width="' + 2 / z + '" marker-end="url(#cv-head-u)"/>';
@@ -3992,7 +3995,33 @@ export function studioPage(appPath, copy = null, project = "") {
   const stateBase = (a) => (a.group && a.group.startsWith("states:") ? a.group.slice(7) : (a.name || a.url || "").split(" · ")[0].trim());
   function statesOf(a) {
     const b = stateBase(a);
-    return canvas.artboards.filter((x) => stateBase(x) === b).sort((p, q) => p.y - q.y || p.x - q.x);
+    return canvas.artboards.filter((x) => stateBase(x) === b); // in the order they were added
+  }
+  // One frame per page: the state on show sits on the canvas, the others wait in its tray (stateOff).
+  const onBoard = (a) => !a.stateOff;
+  const shownState = (a) => (a && a.stateOff ? statesOf(a).find(onBoard) || a : a);
+  // Each page keeps exactly one state on the canvas: the selected one, else the one already shown, else the first.
+  function collapseStates() {
+    const groups = new Map();
+    for (const a of canvas.artboards) { const b = stateBase(a); if (!groups.has(b)) groups.set(b, []); groups.get(b).push(a); }
+    let changed = false;
+    for (const list of groups.values()) {
+      const on = list.filter(onBoard);
+      const keep = list.length < 2 ? list[0] : on.find((a) => a.id === cv.sel) || on[0] || list[0];
+      for (const a of list) { const off = a !== keep; if (!!a.stateOff !== off) { if (off) a.stateOff = true; else delete a.stateOff; changed = true; } }
+    }
+    if (changed) save();
+  }
+  // Switch a page to one of its states: it takes the page's place on the canvas.
+  function showState(a) {
+    if (!a || !a.stateOff) return;
+    const cur = statesOf(a).find((x) => x !== a && onBoard(x));
+    if (cur) { const p = { x: cur.x, y: cur.y }; cur.x = a.x; cur.y = a.y; a.x = p.x; a.y = p.y; cur.stateOff = true; }
+    delete a.stateOff;
+    // The selection moves with the page to the state now on show (else redrawing would switch it back).
+    if (cv.sel && statesOf(a).some((x) => x.id === cv.sel)) { cv.sel = a.id; if (cv.multi) cv.multi = new Set([a.id]); }
+    save();
+    drawCanvas();
   }
   const stateName = (a) => (a.state || (a.name || "").split(" · ").slice(1).join(" · ") || "Default");
   function drawStates() {
@@ -4009,7 +4038,7 @@ export function studioPage(appPath, copy = null, project = "") {
         e.stopPropagation();
         const b = e.target.closest("button");
         if (!b) return;
-        if (b.dataset.state) { const a = itemById(b.dataset.state); if (a && a.id !== cv.sel) { cvSelect(a.id); cvFlyTo(a); } return; }
+        if (b.dataset.state) { const a = itemById(b.dataset.state); if (a && a.id !== cv.sel) cvSelect(a.id); return; }
         if (b.classList.contains("cs-add")) addStatePop(itemById(cv.sel), b);
       });
     }
@@ -4022,7 +4051,7 @@ export function studioPage(appPath, copy = null, project = "") {
       const [w, h] = size(it);
       const k = 56 / w;
       st.innerHTML = (list.length > 1 ? '<span class="cs-title">' + esc(stateBase(it)) + " · " + list.length + " states</span>" : "") + '<div class="cs-row">' +
-        (list.length > 1 ? list.map((a) => '<button class="cs-thumb" data-state="' + esc(a.id) + '" title="' + esc(a.name || "") + ' (double-click to open)"><span class="cs-pic">' + (a.snap ? '<iframe tabindex="-1" aria-hidden="true" src="' + esc(a.snap) + '" style="width:' + size(a)[0] + "px;height:" + size(a)[1] + "px;scale:" + k + '"></iframe>' : "") + '</span><span class="cs-name">' + esc(stateName(a)) + "</span></button>").join("") : "") +
+        (list.length > 1 ? list.map((a) => '<button class="cs-thumb" data-state="' + esc(a.id) + '" title="Show ' + esc(a.name || "") + ' here (double-click to open it)"><span class="cs-pic">' + (a.snap ? '<iframe tabindex="-1" aria-hidden="true" src="' + esc(a.snap) + '" style="width:' + size(a)[0] + "px;height:" + size(a)[1] + "px;scale:" + k + '"></iframe>' : "") + '</span><span class="cs-name">' + esc(stateName(a)) + "</span></button>").join("") : "") +
         '<button class="cs-add' + (list.length > 1 ? "" : " solo") + '" title="Add a state of this page: empty, loading, error…">' + (list.length > 1 ? "<span>+</span>" : "+ Add state") + "</button></div>";
       void h;
     }
@@ -4096,7 +4125,7 @@ export function studioPage(appPath, copy = null, project = "") {
   function fitCanvas(tries = 0) {
     // Not laid out yet (the first frame of a page load): once it is.
     if (viewport.clientHeight < 240 || viewport.clientWidth < 240) { if (tries < 30) setTimeout(() => fitCanvas(tries + 1), 100); return; }
-    const rects = [...canvas.artboards, ...cvVariants(), ...cv.copies].map(itemRect);
+    const rects = [...canvas.artboards.filter(onBoard), ...cvVariants(), ...cv.copies].map(itemRect);
     if (!rects.length) return;
     const x = Math.min(...rects.map((r) => r.x)), y = Math.min(...rects.map((r) => r.y)) - 40;
     const w = Math.max(...rects.map((r) => r.x + r.w)) - x, h = Math.max(...rects.map((r) => r.y + r.h)) - y;
@@ -4911,7 +4940,7 @@ export function studioPage(appPath, copy = null, project = "") {
   }
   // What's inside a section moves with it.
   function framesIn(n) {
-    return [...canvas.artboards, ...cvVariants(), ...cv.copies].filter((it) => { const r = itemRect(it); return r.x >= n.x && r.y >= n.y && r.x + r.w <= n.x + n.w && r.y + r.h <= n.y + n.h; });
+    return [...canvas.artboards.filter(onBoard), ...cvVariants(), ...cv.copies].filter((it) => { const r = itemRect(it); return r.x >= n.x && r.y >= n.y && r.x + r.w <= n.x + n.w && r.y + r.h <= n.y + n.h; });
   }
   function drawNotes() {
     if (!cv.secEl) {
@@ -5666,7 +5695,7 @@ export function studioPage(appPath, copy = null, project = "") {
   });
   // The frames in reading order, for N / ⇧N.
   function frameOrder() {
-    return [...canvas.artboards, ...cv.copies].map((it) => [it, itemRect(it)]).sort((a, b) => a[1].y - b[1].y || a[1].x - b[1].x).map((p) => p[0]);
+    return [...canvas.artboards.filter(onBoard), ...cv.copies].map((it) => [it, itemRect(it)]).sort((a, b) => a[1].y - b[1].y || a[1].x - b[1].x).map((p) => p[0]);
   }
   function shortcuts() {
     let m = $(".kb-sheet");
@@ -5903,7 +5932,7 @@ export function studioPage(appPath, copy = null, project = "") {
   }
   // Extracted states and recorded flows get a clear row of their own, below everything on the canvas.
   function boardRects() {
-    return [...canvas.artboards, ...cvVariants(), ...cv.copies].map(itemRect).concat(cvNotes().filter((n) => n.kind === "section" || n.kind === "image").map((n) => ({ x: n.x, y: n.y, w: n.w || 0, h: n.h || 0 })));
+    return [...canvas.artboards.filter(onBoard), ...cvVariants(), ...cv.copies].map(itemRect).concat(cvNotes().filter((n) => n.kind === "section" || n.kind === "image").map((n) => ({ x: n.x, y: n.y, w: n.w || 0, h: n.h || 0 })));
   }
   const laneBelow = () => snap8(Math.max(0, ...boardRects().map((r) => r.y + r.h)) + 240);
   function spotInRow(x, y, w, h) {
@@ -5949,9 +5978,12 @@ export function studioPage(appPath, copy = null, project = "") {
         const list = statesOf(it), last = list.reduce((m, x) => (x.x > m.x ? x : m), it), [w, h] = size(it);
         const spot = freeSpot(last.x + w + 80, last.y, w, h);
         a = addStateFrame(it, shot, stateBase(it) + " · " + cv.addState.name, spot.x, spot.y);
-        Object.assign(a, { x: spot.x, y: spot.y });
+        Object.assign(a, { x: spot.x, y: spot.y, stateOff: true });
         if (it.group) a.group = it.group;
         cv.addState = null;
+        cvPlay(null);
+        showState(a);
+        cvSelect(a.id);
       } else {
         if (!cv.lane || cv.lane.src !== it.id) cv.lane = { src: it.id, x: it.x, y: laneBelow() };
         a = addStateFrame(it, shot, (it.name || "Screen") + " · state", cv.lane.x, cv.lane.y);

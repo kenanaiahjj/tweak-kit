@@ -1132,6 +1132,12 @@ export function studioPage(appPath, copy = null, project = "") {
   .cn-actions button { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: rgba(var(--tk-fg, 255,255,255),.08); color: var(--tk-hi, #fff); font: 500 12.5px system-ui, -apple-system, sans-serif; cursor: pointer; }
   .cn-actions button.primary { background: #a78bfa; color: #1b1530; font-weight: 600; }
   .canvas-toggle.on { background: rgba(var(--tk-fg, 255,255,255),.11); color: var(--tk-hi, #fff); }
+  /* The way back to the canvas: first in the toolbar, tinted so it reads as the place you came from. */
+  .toolbar button.canvas-toggle { height: 30px; margin-right: 6px; padding: 0 10px 0 6px; border-radius: 8px; background: rgba(13,153,255,.16); box-shadow: inset 0 0 0 1px rgba(13,153,255,.35); color: light-dark(#0a6fc2, #4db2ff); font-weight: 600; transition-property: background-color, scale; transition-duration: .12s; }
+  .toolbar button.canvas-toggle:hover { background: rgba(13,153,255,.26); color: light-dark(#075a9e, #7cc6ff); }
+  .toolbar button.canvas-toggle .lbl, .toolbar button.canvas-toggle svg { color: inherit; opacity: 1; }
+  .toolbar button.canvas-toggle:active { scale: .96; }
+  .toolbar button.canvas-toggle kbd { all: unset; margin-left: 2px; padding: 1px 5px; border-radius: 4px; background: rgba(13,153,255,.18); font: 500 10.5px/14px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; color: inherit; opacity: .8; }
 
   /* ---------- pop-ups ----------
      One surface: #212121, a 1px hairline, 14px corners, one shadow. List menus have 6px padding (rows inside
@@ -1446,6 +1452,7 @@ export function studioPage(appPath, copy = null, project = "") {
     <div class="toolbar">
       <!-- Row 1: where you are (screen, device, zoom). Groups never break apart; on a narrow window they wrap. -->
       <span class="tb-group">
+        <button class="canvas-toggle" data-icon="chevron-left" data-label="Canvas" title="Back to the canvas with every screen (Esc)">Canvas</button>
         <button class="exit" data-icon="x" title="Leave the studio">✕</button>
         <button class="reload" data-icon="reload" title="Reload every artboard">↻</button>
         <span class="sep"></span>
@@ -1455,7 +1462,6 @@ export function studioPage(appPath, copy = null, project = "") {
           <button class="next" data-icon="chevron-right" title="Next screen (→)">›</button>
           <button class="pages-toggle" data-icon="list" title="Screens and routes">☰</button>
           <button class="overview" data-icon="grid" title="All screens at a glance">▦</button>
-          <button class="canvas-toggle" data-icon="chevron-left" data-label="Canvas" title="Back to the canvas (Esc)">Canvas</button>
           <span class="copy-label" hidden title="A copy of your app on its own branch: changes here stay in it until you apply it from the canvas">Copy <b></b><span></span></span>
           <button class="dup" title="Duplicate this screen: a real copy of your app on its own branch, live on the canvas, to change by hand or by prompt">Duplicate</button>
         </span>
@@ -5910,6 +5916,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (first) setTimeout(fitCanvas, 0);
   }
   $(".canvas-toggle").addEventListener("click", toCanvas);
+  if (!$(".canvas-toggle kbd")) $(".canvas-toggle").insertAdjacentHTML("beforeend", "<kbd>Esc</kbd>");
   // The screen the Screen and Versions switches open: the one selected (or what a selected copy or
   // variation came from), else the last one open, else the first.
   function viewTarget() {

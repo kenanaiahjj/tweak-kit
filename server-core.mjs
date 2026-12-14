@@ -1393,6 +1393,9 @@ export function studioPage(appPath, copy = null, project = "") {
   .th-new .th-at-list button.on span, .th-new .th-at-list button:hover span { color: rgba(255,255,255,.75); }
   .th-new .th-foot .th-send { margin-left: auto; }
   .th-new .th-foot .th-send:disabled { opacity: .4; cursor: default; }
+  body:not(.cv-dragging) .studio.on-canvas .cv-card:not(.selected):not(.cv-pending):hover .cv-body { box-shadow: 0 0 0 calc(1.5px * var(--iz)) var(--pm-accent, #0d99ff), 0 calc(16px * var(--iz)) calc(48px * var(--iz)) rgba(0,0,0,.3); }
+  body:not(.cv-dragging) .cv-text:not(.selected):hover, body:not(.cv-dragging) .cv-img:not(.selected):hover { box-shadow: 0 0 0 calc(1px * var(--iz)) #0d99ff; }
+  body:not(.cv-dragging) .cv-sec:not(.selected):hover { box-shadow: inset 0 0 0 calc(1px * var(--iz)) #0d99ff; }
   .cv-guides { position: absolute; left: 0; top: 0; z-index: 40; pointer-events: none; }
   body.cv-dragging, body.cv-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
   body.cv-dragging iframe { pointer-events: none; }
@@ -1803,9 +1806,33 @@ export function studioPage(appPath, copy = null, project = "") {
     dockShown();
   }
 
-  function zoomAt(z, mx, my) {
+  // Jumps (zoom to fit, to a frame, ⌘+ ⌘−, the zoom menu) glide there as in Dessn; pinch, scroll and drag stay
+  // direct. The point at the middle of the canvas travels in a straight line while the zoom eases evenly.
+  let camAnim = 0, camGoal = null;
+  function glideCam(to, ms = 300) {
+    cancelAnimationFrame(camAnim);
+    if (document.hidden || performance.now() < 1500 || matchMedia("(prefers-reduced-motion: reduce)").matches) { camGoal = null; cam = to; return applyCam(); }
+    const from = { ...cam }, t0 = performance.now(), W = viewport.clientWidth / 2, H = viewport.clientHeight / 2;
+    const c0 = { x: (W - from.x) / from.z, y: (H - from.y) / from.z }, c1 = { x: (W - to.x) / to.z, y: (H - to.y) / to.z };
+    camGoal = to;
+    const tick = (now) => {
+      const k = Math.min(1, (now - t0) / ms), e = 1 - Math.pow(1 - k, 3);
+      const z = Math.exp(Math.log(from.z) + (Math.log(to.z) - Math.log(from.z)) * e);
+      const cx = c0.x + (c1.x - c0.x) * e, cy = c0.y + (c1.y - c0.y) * e;
+      cam = k < 1 ? { z, x: W - cx * z, y: H - cy * z } : to;
+      applyCam();
+      if (k < 1) camAnim = requestAnimationFrame(tick);
+      else camGoal = null;
+    };
+    camAnim = requestAnimationFrame(tick);
+  }
+  const stopGlide = () => { if (camGoal) { cancelAnimationFrame(camAnim); camGoal = null; } };
+  function zoomAt(z, mx, my, glide = true) {
+    const base = camGoal || cam;
     z = Math.min(4, Math.max(0.05, z));
-    cam = { x: mx - ((mx - cam.x) * z) / cam.z, y: my - ((my - cam.y) * z) / cam.z, z };
+    const to = { x: mx - ((mx - base.x) * z) / base.z, y: my - ((my - base.y) * z) / base.z, z };
+    if (glide) return glideCam(to, 200);
+    cam = to;
     applyCam();
   }
   const center = () => [viewport.clientWidth / 2, viewport.clientHeight / 2];
@@ -1819,8 +1846,7 @@ export function studioPage(appPath, copy = null, project = "") {
   function fitTo(list) {
     const b = bounds(list);
     const z = Math.min(1, (viewport.clientWidth - 80) / b.w, (viewport.clientHeight - 80) / b.h);
-    cam = { z, x: (viewport.clientWidth - b.w * z) / 2 - b.x * z, y: (viewport.clientHeight - b.h * z) / 2 - b.y * z };
-    applyCam();
+    glideCam({ z, x: (viewport.clientWidth - b.w * z) / 2 - b.x * z, y: (viewport.clientHeight - b.h * z) / 2 - b.y * z });
   }
 
   // Where the canvas sits on the page, kept until it changes size (measuring it on every pinch event forced a relayout).
@@ -1831,6 +1857,7 @@ export function studioPage(appPath, copy = null, project = "") {
   // Trackpad: two fingers pan, pinch (or ⌘/Ctrl + scroll) zooms at the pointer.
   function onWheel(e) {
     e.preventDefault();
+    stopGlide();
     if (isFocus()) {
       if (e.ctrlKey || e.metaKey) {
         const r = viewport.getBoundingClientRect();
@@ -1844,7 +1871,7 @@ export function studioPage(appPath, copy = null, project = "") {
     }
     if (e.ctrlKey || e.metaKey) {
       const r = vpRect();
-      zoomAt(cam.z * Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top);
+      zoomAt(cam.z * Math.exp(-e.deltaY * 0.01), e.clientX - r.left, e.clientY - r.top, false);
     } else {
       cam = { ...cam, x: cam.x - e.deltaX, y: cam.y - e.deltaY };
       applyCam();
@@ -1860,6 +1887,7 @@ export function studioPage(appPath, copy = null, project = "") {
   }
   viewport.addEventListener("pointerdown", (e) => {
     const onEmpty = e.target === viewport || e.target === world || e.target.classList.contains("shield") || e.target.classList.contains("dots") || e.target.classList.contains("cv-layer") || e.target.classList.contains("cv-sections");
+    stopGlide();
     if (!onEmpty) return;
     // On the canvas, dragging empty space draws a selection box (pan with Space, H or the trackpad).
     if (isCanvas() && !hand && e.button === 0) return cvMarquee(e);
@@ -3742,11 +3770,8 @@ export function studioPage(appPath, copy = null, project = "") {
     if (!rects.length) return;
     const x = Math.min(...rects.map((r) => r.x)), y = Math.min(...rects.map((r) => r.y)) - 40;
     const w = Math.max(...rects.map((r) => r.x + r.w)) - x, h = Math.max(...rects.map((r) => r.y + r.h)) - y;
-    const z = Math.min(1, (openW() - 96) / w, (viewport.clientHeight - 140) / h);
-    cam = { z: Math.max(0.02, z), x: 0, y: 0 };
-    cam.x = (openW() - w * cam.z) / 2 - x * cam.z;
-    cam.y = 48 - y * cam.z;
-    applyCam();
+    const z = Math.max(0.02, Math.min(1, (openW() - 96) / w, (viewport.clientHeight - 140) / h));
+    glideCam({ z, x: (openW() - w * z) / 2 - x * z, y: 48 - y * z });
   }
 
   // ---------- copies ----------
@@ -3870,8 +3895,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (!it) return;
     const r = itemRect(it);
     const z = live ? Math.min(1, (openW() - 120) / r.w, (viewport.clientHeight - 150) / r.h) : Math.max(cam.z, Math.min(0.6, (viewport.clientHeight - 200) / r.h));
-    cam = { z, x: (openW() - r.w * z) / 2 - r.x * z, y: live ? 56 - r.y * z : (viewport.clientHeight - 80 - r.h * z) / 2 - r.y * z };
-    applyCam();
+    glideCam({ z, x: (openW() - r.w * z) / 2 - r.x * z, y: live ? 56 - r.y * z : (viewport.clientHeight - 80 - r.h * z) / 2 - r.y * z });
   }
   function cpOpen(c) {
     if (!c) return;
@@ -4391,6 +4415,30 @@ export function studioPage(appPath, copy = null, project = "") {
   }
   addEventListener("pointerdown", (e) => { const p = $(".af-pop"); if (p && !p.hidden && !e.target.closest(".af-pop")) p.hidden = true; }, true);
 
+  // Arrow keys move what's selected 1px (⇧ 10px), showing the gaps around it; saved once you stop.
+  let nudgeT = 0;
+  function cvNudge(key, d) {
+    const n = cv.note && cvNotes().find((x) => x.id === cv.note);
+    const items = n ? [n] : (cvMultiOn() ? [...cv.multi] : cv.sel ? [cv.sel] : []).map(itemById).filter((x) => x && !x.locked && !cvPending().includes(x));
+    if (!items.length) return false;
+    const dx = key === "ArrowLeft" ? -d : key === "ArrowRight" ? d : 0, dy = key === "ArrowUp" ? -d : key === "ArrowDown" ? d : 0;
+    for (const g of items) {
+      g.x = Math.round(g.x + dx); g.y = Math.round(g.y + dy);
+      const c = cv.cards.get(g.id);
+      if (c) { c.el.style.left = g.x + "px"; c.el.style.top = g.y + "px"; }
+    }
+    if (n) drawNotes();
+    drawLinks();
+    const group = items.map((g) => [g, g.x, g.y]);
+    snapDraw(group, 0, 0, {});
+    clearTimeout(nudgeT);
+    nudgeT = setTimeout(() => {
+      snapDraw();
+      save();
+      for (const g of items) if (cv.copies.includes(g)) cpCall("PATCH", "/__ui-tweaks/copies/" + g.id, { x: g.x, y: g.y }).catch(() => {});
+    }, 700);
+    return true;
+  }
   function cvMarquee(e) {
     const additive = e.shiftKey;
     const before = additive ? new Set(cv.multi || []) : new Set();
@@ -5102,6 +5150,7 @@ export function studioPage(appPath, copy = null, project = "") {
     if (mod && e.shiftKey && e.code === "KeyC") { const a = canvas.artboards.find((x) => x.id === cv.sel); if (a) { e.preventDefault(); return exportPng(a, "copy"); } }
     if (mod && (e.key === "a" || e.key === "A")) { e.preventDefault(); return cvMultiSet([...cv.cards.keys()].filter((id) => cv.cards.get(id).kind !== "pending")); }
     if (e.altKey || mod) return;
+    if (e.key.startsWith("Arrow") && !document.querySelector(".studio.full") && cvNudge(e.key, e.shiftKey ? 10 : 1)) return e.preventDefault();
     if (e.key === "v" || e.key === "V") setTool("select");
     if ((e.key === "]" || e.key === "[") && cv.sel) { const it = itemById(cv.sel); if (it && !cv.copies.includes(it)) cvOrder(it, e.key === "]" ? 1 : -1); }
     if ((e.key === "t" || e.key === "T") && !e.shiftKey) setTool("text");
@@ -5234,7 +5283,7 @@ export function studioPage(appPath, copy = null, project = "") {
     let m = $(".kb-sheet");
     if (!m) {
       m = Object.assign(document.createElement("div"), { className: "kb-sheet" });
-      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Full screen: previous · next state", "← →"], ["Search", "⌘K"], ["New thread (nothing selected)", "⌘↵"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a screen or copy (open: double-click)", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
+      const rows = [["Canvas", ""], ["Pan", "Space-drag"], ["Zoom", "⌘ scroll · ⌘= ⌘−"], ["Zoom to fit", "⇧1"], ["Zoom to selection", "⇧2"], ["Zoom to 100%", "⇧0"], ["Next / previous frame", "N · ⇧N"], ["Duplicate a screen", "⌘D · ⌥-drag"], ["Select · Hand", "V · H"], ["Text · Section · Arrow · Image", "T · ⇧S · ⇧L · I"], ["Select several", "drag a box · ⇧-click · ⌘A"], ["Inspect (sizes, spacing, type)", "⇧D"], ["Select parts to ask about", "E"], ["See all versions (a copy)", "⇧⌘Y"], ["Copy a screen as PNG", "⇧⌘C"], ["Move what’s selected", "← ↑ → ↓ · ⇧ for 10"], ["Undo · redo (canvas)", "⌘Z · ⇧⌘Z"], ["Zoom to 100%", "⌘0"], ["Lock · front · back", "⇧⌘L · ] · ["], ["Pan", "Space-drag · H · trackpad"], ["Add frame", "A"], ["Delete (Recently deleted keeps it)", "⌫"], ["Hide panels · full screen", "⌘\\\\ · F"], ["Full screen: previous · next state", "← →"], ["Search", "⌘K"], ["New thread (nothing selected)", "⌘↵"], ["Frames", ""], ["Ask Claude", "⌘↵"], ["Play a screen or copy (open: double-click)", "↵"], ["Edit a copy", "E"], ["Stop playing · leave", "Esc"], ["Versions", "⇧⌘Y"], ["Menu", "Right-click"]];
       m.innerHTML = '<div class="kb-card"><h4>Keyboard shortcuts</h4>' + rows.map(([a, b]) => b ? '<div class="kb-row"><span>' + a + "</span><kbd>" + b + "</kbd></div>" : "<h5>" + a + "</h5>").join("") + "</div>";
       m.addEventListener("pointerdown", (e) => { if (e.target === m) m.hidden = true; });
       document.body.append(m);

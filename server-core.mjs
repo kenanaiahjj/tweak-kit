@@ -1405,11 +1405,13 @@ export function studioPage(appPath, copy = null, project = "") {
   body:not(.cv-dragging) .cv-sec:not(.selected):hover { box-shadow: inset 0 0 0 calc(1px * var(--iz)) #0d99ff; }
   .cv-guides { position: absolute; left: 0; top: 0; z-index: 40; pointer-events: none; }
   body.cv-dragging, body.cv-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
-  body.cv-dragging iframe { pointer-events: none; }
+  body.cv-dragging iframe, body.cv-sizing iframe { pointer-events: none; }
+  body.cv-sizing, body.cv-sizing * { cursor: nwse-resize !important; user-select: none; -webkit-user-select: none; }
   .cv-card.lifted { z-index: 30; }
   .cv-card.lifted .cv-body { box-shadow: 0 0 0 calc(1px * var(--iz)) rgba(255,255,255,.16), 0 28px 80px rgba(0,0,0,.55); }
   .cv-snap { position: absolute; z-index: 40; background: #f24e6b; pointer-events: none; }
   .cv-snap.cv-gap { background: #f24e6b; opacity: .9; }
+  .cv-snap.cv-size-n { background: #0d99ff; }
   .cv-snap.cv-gap-n { padding: 1px 5px; border-radius: 4px; background: #f24e6b; color: #fff; font: 600 11px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; transform-origin: 0 0; }
   .th-row .th-dot.th-s-running ~ .th-at, .th-row .th-dot.th-s-waiting ~ .th-at { color: var(--pm-accent, #0d99ff); }
   /* Menus, sheets and toasts */
@@ -3425,6 +3427,18 @@ export function studioPage(appPath, copy = null, project = "") {
     }
     return { bx, by };
   }
+  // While resizing: its size under it, and a line where its edge met another frame's.
+  function sizeDraw(r, gx, gy) {
+    if (!cv.layer) return;
+    let gl = cv.layer.querySelector(".cv-guides");
+    if (!gl) cv.layer.append((gl = Object.assign(document.createElement("div"), { className: "cv-guides" })));
+    const t = 1 / cam.z;
+    let html = "";
+    if (gx && gx.d === gx.d) html += '<div class="cv-snap" style="left:' + (gx.at - t / 2) + "px;top:" + (r.y - 40) + "px;width:" + t + "px;height:" + (r.h + 80) + 'px"></div>';
+    if (gy && gy.d === gy.d) html += '<div class="cv-snap" style="left:' + (r.x - 40) + "px;top:" + (gy.at - t / 2) + "px;width:" + (r.w + 80) + "px;height:" + t + 'px"></div>';
+    html += '<div class="cv-snap cv-gap-n cv-size-n" style="left:' + (r.x + r.w / 2) + "px;top:" + (r.y + r.h + 10 * t) + "px;transform:scale(" + t + ') translate(-50%,0)">' + Math.round(r.w) + " × " + Math.round(r.h) + "</div>";
+    gl.innerHTML = html;
+  }
   function snapDraw(group, dx, dy, sn, ctx) {
     if (!cv.layer) return;
     let gl = cv.layer.querySelector(".cv-guides");
@@ -4661,9 +4675,19 @@ export function studioPage(appPath, copy = null, project = "") {
       const move = perFrame((ev) => {
         const dx = (ev.clientX - start.x) / cam.z, dy = (ev.clientY - start.y) / cam.z;
         if (!moved && Math.hypot(dx, dy) * cam.z < 3) return;
-        if (!moved) { moved = true; document.body.classList.add("cv-dragging"); if (!sizing) { ctx = snapCtx(group); dragLift(group, true); } }
-        if (sizing && cur.kind === "image") { cur.w = Math.max(40, Math.round(start.w + dx)); cur.h = Math.round(cur.w * start.h / start.w); } // keeps its proportions
-        else if (sizing) { cur.w = Math.max(120, snap8(start.w + dx)); cur.h = Math.max(80, snap8(start.h + dy)); }
+        if (!moved) { moved = true; document.body.classList.add(sizing ? "cv-sizing" : "cv-dragging"); ctx = snapCtx(group); if (!sizing) dragLift(group, true); }
+        if (sizing && cur.kind === "image") { cur.w = Math.max(40, Math.round(start.w + dx)); cur.h = Math.round(cur.w * start.h / start.w); sizeDraw(cur); } // keeps its proportions
+        else if (sizing) {
+          // The corner snaps to the edges and centres of the frames around it (⌃ skips), its size shown as you go.
+          const w = start.w + dx, h = start.h + dy, tol = 6 / cam.z;
+          let gx = null, gy = null;
+          if (!ev.ctrlKey) for (const o of ctx.others) {
+            for (const v of xs(o)) { const d = v - (cur.x + w); if (Math.abs(d) <= tol && (!gx || Math.abs(d) < Math.abs(gx.d))) gx = { d, at: v }; }
+            for (const v of ys(o)) { const d = v - (cur.y + h); if (Math.abs(d) <= tol && (!gy || Math.abs(d) < Math.abs(gy.d))) gy = { d, at: v }; }
+          }
+          cur.w = Math.max(120, gx ? Math.round(w + gx.d) : snap8(w)); cur.h = Math.max(80, gy ? Math.round(h + gy.d) : snap8(h));
+          sizeDraw(cur, gx, gy);
+        }
         else {
           const sn = ev.ctrlKey ? {} : snapMove(group, dx, dy, ctx);
           cur.x = sn.bx ? Math.round(start.nx + dx + sn.bx.d) : snap8(start.nx + dx); cur.y = sn.by ? Math.round(start.ny + dy + sn.by.d) : snap8(start.ny + dy);
@@ -4684,6 +4708,7 @@ export function studioPage(appPath, copy = null, project = "") {
         el.removeEventListener("pointercancel", up);
         snapDraw();
         dragLift(group, false);
+        document.body.classList.remove("cv-sizing");
         if (!moved) return;
         save();
         for (const [it] of inside) if (cv.copies.includes(it)) cpCall("PATCH", "/__ui-tweaks/copies/" + it.id, { x: it.x, y: it.y }).catch(() => {});
